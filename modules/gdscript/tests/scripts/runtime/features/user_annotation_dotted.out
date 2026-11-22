@@ -1,0 +1,6 @@
+GDTEST_OK
+script UserAnnotationDotted.Inner inner
+init inner false
+find 1
+deep UserAnnotationDotted.Mid.Deeper deep
+values deep
