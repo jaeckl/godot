@@ -178,6 +178,10 @@ String GDScriptWarning::get_message() const {
 			return vformat(R"*(Implicit conversion from "%s" to "%s" causes a copy, rather than passing by reference. Changes to one value will not be reflected in the other.)*", symbols[0], symbols[1]);
 		case RPC_NOT_ON_NODE:
 			return R"(Annotation "@rpc" must be used on "Node" derived classes. Attempting to use an RPC call on this function may generate a runtime error.)";
+		case ANNOTATION_ATTRIBUTE_ACCESSOR:
+			return "Annotation attribute getter/setter is not called.";
+		case ANNOTATION_INIT_NOT_CALLED:
+			return "`_init` is not called for annotations.";
 #ifndef DISABLE_DEPRECATED
 		// Never produced. These warnings migrated from 3.x by mistake.
 		case PROPERTY_USED_AS_FUNCTION: // There is already an error.
@@ -259,6 +263,8 @@ String GDScriptWarning::get_name_from_code(Code p_code) {
 		PNAME("ONREADY_WITH_CAST"),
 		PNAME("IMPLICIT_CONVERSION_CAUSES_COPY"),
 		PNAME("RPC_NOT_ON_NODE"),
+		PNAME("ANNOTATION_ATTRIBUTE_ACCESSOR"),
+		PNAME("ANNOTATION_INIT_NOT_CALLED"),
 #ifndef DISABLE_DEPRECATED
 		"PROPERTY_USED_AS_FUNCTION",
 		"CONSTANT_USED_AS_FUNCTION",

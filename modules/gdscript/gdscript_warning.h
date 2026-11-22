@@ -95,6 +95,8 @@ public:
 		ONREADY_WITH_CAST, // The cast will silently assign `null` if the node has a wrong type. This is likely not intended.
 		IMPLICIT_CONVERSION_CAUSES_COPY, // Implicit type conversion between array types resulting in array being passed by value.
 		RPC_NOT_ON_NODE, // The '@rpc' annotation is used but the class does not inherit 'Node'.
+		ANNOTATION_ATTRIBUTE_ACCESSOR, // An annotation attribute has a getter or setter, which is not called.
+		ANNOTATION_INIT_NOT_CALLED, // An annotation class defines `_init`, which is not called.
 #ifndef DISABLE_DEPRECATED
 		PROPERTY_USED_AS_FUNCTION, // Function not found, but there's a property with the same name.
 		CONSTANT_USED_AS_FUNCTION, // Function not found, but there's a constant with the same name.
@@ -157,6 +159,8 @@ public:
 		WARN, // ONREADY_WITH_CAST
 		WARN, // IMPLICIT_CONVERSION_CAUSES_COPY
 		ERROR, // RPC_NOT_ON_NODE
+		WARN, // ANNOTATION_ATTRIBUTE_ACCESSOR
+		WARN, // ANNOTATION_INIT_NOT_CALLED
 #ifndef DISABLE_DEPRECATED
 		WARN, // PROPERTY_USED_AS_FUNCTION
 		WARN, // CONSTANT_USED_AS_FUNCTION
