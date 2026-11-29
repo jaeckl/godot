@@ -33,6 +33,7 @@
 #include "core/object/ref_counted.h"
 #include "core/string/string_name.h"
 #include "core/string/ustring.h"
+#include "core/variant/type_info.h"
 
 // Immutable compile-time / runtime handle for `ClassName::member`.
 // This is a member identity, not a value load. Prefer this over string names
