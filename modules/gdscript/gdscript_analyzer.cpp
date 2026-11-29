@@ -4986,6 +4986,8 @@ void GDScriptAnalyzer::reduce_member_ref(GDScriptParser::MemberRefNode *p_member
 	p_member_ref->reduced_value = member_ref;
 	p_member_ref->type_constraint = type_from_variant(p_member_ref->reduced_value, p_member_ref);
 }
+
+void GDScriptAnalyzer::reduce_preload(GDScriptParser::PreloadNode *p_preload) {
 	if (!p_preload->path) {
 		return;
 	}
