@@ -32,6 +32,7 @@
 
 #include "reflection_utils.h"
 #include "core/object/class_db.h"
+#include "core/templates/hash_set.h"
 #include "gdscript.h"
 #include "gdscript_cache.h"
 
@@ -288,6 +289,9 @@ static bool _call_initialized_callback(const Callable &p_callback, const Variant
 	return true;
 }
 
+static bool _entry_matches_query(const AnnotationClass &p_entry_class, const GDScript *p_query, HashMap<StringName, AnnotationClass> &r_cache, Dictionary *r_meta_entry, String &r_error);
+static Dictionary _reported_entry(const Dictionary &p_applied, const StringName &p_applied_name, const Dictionary &p_meta_entry, const GDScript *p_query);
+
 static bool _each_entries(const Array &p_entries, const GDScript *p_script, AnnotationPlace p_place, const StringName &p_member, const StringName &p_parameter, const GDScript *p_query, const Callable *p_callback, Array *r_found, bool p_instantiate, HashMap<StringName, AnnotationClass> &r_cache, String &r_error) {
 	for (int i = 0; i < p_entries.size(); i++) {
 		Dictionary entry = p_entries[i];
@@ -296,9 +300,16 @@ static bool _each_entries(const Array &p_entries, const GDScript *p_script, Anno
 		if (!_resolve_entry_class(entry_name, p_script, r_cache, entry_class, r_error)) {
 			return false;
 		}
-		if (!_annotation_class_matches(entry_class.script.ptr(), p_query)) {
+		Dictionary meta_entry;
+		if (!_entry_matches_query(entry_class, p_query, r_cache, &meta_entry, r_error)) {
+			if (!r_error.is_empty()) {
+				return false;
+			}
 			continue;
 		}
+		const Dictionary reported = _reported_entry(entry, entry_name, meta_entry, p_query);
+		const StringName report_name = reported["name"];
+		const Dictionary report_values = reported["values"];
 		const bool need_target = p_callback != nullptr || !p_instantiate;
 		Variant target;
 		if (need_target) {
@@ -311,8 +322,8 @@ static bool _each_entries(const Array &p_entries, const GDScript *p_script, Anno
 		Variant object;
 		if (p_instantiate) {
 			Dictionary entry_copy;
-			entry_copy["name"] = entry_name;
-			entry_copy["values"] = entry["values"];
+			entry_copy["name"] = report_name;
+			entry_copy["values"] = report_values;
 			object = AnnotationUtils::instantiate_annotation(entry_copy);
 			if (object.get_type() != Variant::OBJECT) {
 				// instantiate_annotation already reported the failure.
@@ -330,7 +341,7 @@ static bool _each_entries(const Array &p_entries, const GDScript *p_script, Anno
 			if (!_call_initialized_callback(*p_callback, object, target, r_error)) {
 				return false;
 			}
-		} else if (!_call_annotation_callback(*p_callback, entry_name, entry["values"], target, r_error)) {
+		} else if (!_call_annotation_callback(*p_callback, report_name, report_values, target, r_error)) {
 			return false;
 		}
 	}
@@ -343,6 +354,92 @@ static bool _as_array(const Variant &p_value, Array &r_array) {
 	}
 	r_array = p_value;
 	return true;
+}
+
+static void _script_header_entries(const GDScript *p_script, Array &r_entries) {
+	if (p_script == nullptr) {
+		return;
+	}
+	const Dictionary annotations = p_script->get_annotations();
+	if (annotations.has("script")) {
+		_as_array(annotations["script"], r_entries);
+	}
+}
+
+// True when p_annotation_type's script header carries p_query (directly or through
+// further meta-annotations). Fills r_meta_entry with that header entry when set.
+// Marks on the annotation *type* compose onto every use site (Spring-style).
+static bool _meta_carries(const GDScript *p_annotation_type, const GDScript *p_query, HashMap<StringName, AnnotationClass> &r_cache, HashSet<ObjectID> &r_visiting, Dictionary *r_meta_entry, String &r_error) {
+	if (p_annotation_type == nullptr || p_query == nullptr) {
+		return false;
+	}
+	const ObjectID id = p_annotation_type->get_instance_id();
+	if (r_visiting.has(id)) {
+		return false;
+	}
+	r_visiting.insert(id);
+
+	Array headers;
+	_script_header_entries(p_annotation_type, headers);
+	for (int i = 0; i < headers.size(); i++) {
+		Dictionary entry = headers[i];
+		const StringName entry_name = entry["name"];
+		AnnotationClass entry_class;
+		if (!_resolve_entry_class(entry_name, p_annotation_type, r_cache, entry_class, r_error)) {
+			r_visiting.erase(id);
+			return false;
+		}
+		if (_annotation_class_matches(entry_class.script.ptr(), p_query)) {
+			if (r_meta_entry != nullptr) {
+				Dictionary copy;
+				copy["name"] = entry_name;
+				copy["values"] = entry["values"];
+				*r_meta_entry = copy;
+			}
+			r_visiting.erase(id);
+			return true;
+		}
+		Dictionary nested;
+		if (_meta_carries(entry_class.script.ptr(), p_query, r_cache, r_visiting, r_meta_entry != nullptr ? &nested : nullptr, r_error)) {
+			if (r_meta_entry != nullptr) {
+				*r_meta_entry = nested;
+			}
+			r_visiting.erase(id);
+			return true;
+		}
+		if (!r_error.is_empty()) {
+			r_visiting.erase(id);
+			return false;
+		}
+	}
+	r_visiting.erase(id);
+	return false;
+}
+
+static bool _entry_matches_query(const AnnotationClass &p_entry_class, const GDScript *p_query, HashMap<StringName, AnnotationClass> &r_cache, Dictionary *r_meta_entry, String &r_error) {
+	if (_annotation_class_matches(p_entry_class.script.ptr(), p_query)) {
+		if (r_meta_entry != nullptr) {
+			r_meta_entry->clear();
+		}
+		return true;
+	}
+	HashSet<ObjectID> visiting;
+	return _meta_carries(p_entry_class.script.ptr(), p_query, r_cache, visiting, r_meta_entry, r_error);
+}
+
+static Dictionary _reported_entry(const Dictionary &p_applied, const StringName &p_applied_name, const Dictionary &p_meta_entry, const GDScript *p_query) {
+	if (p_meta_entry.is_empty()) {
+		Dictionary copy;
+		copy["name"] = p_applied_name;
+		copy["values"] = p_applied["values"];
+		return copy;
+	}
+	Dictionary copy = p_meta_entry.duplicate(true);
+	const StringName query_name = p_query != nullptr ? p_query->get_global_name() : StringName();
+	if (query_name != StringName()) {
+		copy["name"] = query_name;
+	}
+	return copy;
 }
 
 static bool _walk_script(const GDScript *p_script, const GDScript *p_query, const Callable *p_callback, Array *r_found, bool p_instantiate, HashMap<StringName, AnnotationClass> &r_cache, String &r_error) {
@@ -475,13 +572,14 @@ static Variant _first_match(const Array &p_entries, const GDScript *p_owner, con
 		if (!_resolve_entry_class(entry_name, p_owner, r_cache, entry_class, r_error)) {
 			return Variant();
 		}
-		if (!_annotation_class_matches(entry_class.script.ptr(), p_query)) {
+		Dictionary meta_entry;
+		if (!_entry_matches_query(entry_class, p_query, r_cache, &meta_entry, r_error)) {
+			if (!r_error.is_empty()) {
+				return Variant();
+			}
 			continue;
 		}
-		Dictionary copy;
-		copy["name"] = entry_name;
-		copy["values"] = entry["values"];
-		return copy;
+		return _reported_entry(entry, entry_name, meta_entry, p_query);
 	}
 	r_error = String();
 	return Variant();
