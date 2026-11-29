@@ -3529,6 +3529,27 @@ GDScriptParser::ExpressionNode *GDScriptParser::parse_attribute(ExpressionNode *
 	return attribute;
 }
 
+GDScriptParser::ExpressionNode *GDScriptParser::parse_member_ref(ExpressionNode *p_previous_operand, bool p_can_assign) {
+	MemberRefNode *member_ref = alloc_node<MemberRefNode>();
+	reset_extents(member_ref, p_previous_operand);
+	update_extents(member_ref);
+
+	member_ref->base = p_previous_operand;
+
+	if (current.is_node_name()) {
+		current.type = GDScriptTokenizer::Token::IDENTIFIER;
+	}
+	if (!consume(GDScriptTokenizer::Token::IDENTIFIER, R"(Expected identifier after "::" for member reference.)")) {
+		complete_extents(member_ref);
+		return member_ref;
+	}
+
+	member_ref->member = parse_identifier();
+
+	complete_extents(member_ref);
+	return member_ref;
+}
+
 GDScriptParser::ExpressionNode *GDScriptParser::parse_subscript(ExpressionNode *p_previous_operand, bool p_can_assign) {
 	SubscriptNode *subscript = alloc_node<SubscriptNode>();
 	reset_extents(subscript, p_previous_operand);
@@ -4461,6 +4482,7 @@ GDScriptParser::ParseRule *GDScriptParser::get_rule(GDScriptTokenizer::Token::Ty
 		{ nullptr,                                          nullptr,                                        PREC_NONE }, // PERIOD_PERIOD,
 		{ nullptr,                                          nullptr,                                        PREC_NONE }, // PERIOD_PERIOD_PERIOD,
 		{ nullptr,                                          nullptr,                                        PREC_NONE }, // COLON,
+		{ nullptr,                                          &GDScriptParser::parse_member_ref,           	PREC_ATTRIBUTE }, // DOUBLE_COLON,
 		{ &GDScriptParser::parse_get_node,               	nullptr,                                        PREC_NONE }, // DOLLAR,
 		{ nullptr,                                          nullptr,                                        PREC_NONE }, // FORWARD_ARROW,
 		{ nullptr,                                          nullptr,                                        PREC_NONE }, // UNDERSCORE,
@@ -6109,6 +6131,9 @@ void GDScriptParser::TreePrinter::print_expression(const ExpressionNode *p_expre
 		case Node::LITERAL:
 			print_literal(static_cast<const LiteralNode *>(p_expression));
 			break;
+		case Node::MEMBER_REF:
+			print_member_ref(static_cast<const MemberRefNode *>(p_expression));
+			break;
 		case Node::PRELOAD:
 			print_preload(static_cast<const PreloadNode *>(p_expression));
 			break;
@@ -6268,6 +6293,16 @@ void GDScriptParser::TreePrinter::print_literal(const LiteralNode *p_literal) {
 			break;
 		default:
 			break;
+	}
+}
+
+void GDScriptParser::TreePrinter::print_member_ref(const MemberRefNode *p_member_ref) {
+	print_expression(p_member_ref->base);
+	push_text("::");
+	if (p_member_ref->member != nullptr) {
+		print_identifier(p_member_ref->member);
+	} else {
+		push_text("<invalid member>");
 	}
 }
 

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MemberRef" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Immutable reference to a typed member produced by [code]ClassName::member[/code].
+	</brief_description>
+	<description>
+		[code]ClassName::member[/code] is a constant expression that builds a [MemberRef]. It does not load the member value. Ordinary value access stays [code]ClassName.member[/code].
+		Use [MemberRef] for annotation attributes and framework dependency wiring instead of bare strings.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="as_string" qualifiers="const">
+			<return type="String" />
+			<description>
+				Returns [code]owner_type_name::member_name[/code] for display and debugging.
+			</description>
+		</method>
+		<method name="create" qualifiers="static">
+			<return type="MemberRef" />
+			<param index="0" name="owner_type_name" type="StringName" />
+			<param index="1" name="member_name" type="StringName" />
+			<param index="2" name="kind" type="int" enum="MemberRef.Kind" />
+			<description>
+				Builds a [MemberRef]. Prefer the [code]::[/code] language form when the type is known at compile time.
+			</description>
+		</method>
+		<method name="equals" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="other" type="MemberRef" />
+			<description>
+				Structural equality on owner, member name, and kind.
+			</description>
+		</method>
+		<method name="get_hash" qualifiers="const">
+			<return type="int" />
+			<description>
+				Stable hash of owner, member name, and kind.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="kind" type="int" setter="" getter="get_kind" enum="MemberRef.Kind" default="0">
+			Whether the member is a property, method, or signal.
+		</member>
+		<member name="member_name" type="StringName" setter="" getter="get_member_name" default="&amp;&quot;&quot;">
+			The referenced member name.
+		</member>
+		<member name="owner_type_name" type="StringName" setter="" getter="get_owner_type_name" default="&amp;&quot;&quot;">
+			The type written on the left of [code]::[/code].
+		</member>
+	</members>
+	<constants>
+		<constant name="KIND_PROPERTY" value="0" enum="Kind">
+			A variable or property.
+		</constant>
+		<constant name="KIND_METHOD" value="1" enum="Kind">
+			A method.
+		</constant>
+		<constant name="KIND_SIGNAL" value="2" enum="Kind">
+			A signal.
+		</constant>
+	</constants>
+</class>
