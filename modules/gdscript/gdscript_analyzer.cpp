@@ -31,6 +31,7 @@
 #include "gdscript_analyzer.h"
 
 #include "gdscript.h"
+#include "gdscript_member_ref.h"
 #include "gdscript_utility_callable.h"
 #include "gdscript_utility_functions.h"
 
@@ -1690,6 +1691,7 @@ void GDScriptAnalyzer::resolve_node(GDScriptParser::Node *p_node, bool p_is_root
 		case GDScriptParser::Node::IDENTIFIER:
 		case GDScriptParser::Node::LAMBDA:
 		case GDScriptParser::Node::LITERAL:
+		case GDScriptParser::Node::MEMBER_REF:
 		case GDScriptParser::Node::PRELOAD:
 		case GDScriptParser::Node::SELF:
 		case GDScriptParser::Node::SUBSCRIPT:
@@ -2723,6 +2725,9 @@ void GDScriptAnalyzer::reduce_expression(GDScriptParser::ExpressionNode *p_expre
 			break;
 		case GDScriptParser::Node::LITERAL:
 			reduce_literal(static_cast<GDScriptParser::LiteralNode *>(p_expression));
+			break;
+		case GDScriptParser::Node::MEMBER_REF:
+			reduce_member_ref(static_cast<GDScriptParser::MemberRefNode *>(p_expression));
 			break;
 		case GDScriptParser::Node::PRELOAD:
 			reduce_preload(static_cast<GDScriptParser::PreloadNode *>(p_expression));
@@ -4807,7 +4812,180 @@ void GDScriptAnalyzer::reduce_literal(GDScriptParser::LiteralNode *p_literal) {
 	p_literal->type_constraint = type_from_variant(p_literal->reduced_value, p_literal);
 }
 
-void GDScriptAnalyzer::reduce_preload(GDScriptParser::PreloadNode *p_preload) {
+static StringName _member_ref_owner_type_name(const GDScriptParser::DataType &p_type) {
+	if (p_type.kind == GDScriptParser::DataType::CLASS && p_type.class_type != nullptr) {
+		const StringName global_name = p_type.class_type->get_global_name();
+		if (global_name != StringName()) {
+			return global_name;
+		}
+
+		Vector<String> parts;
+		const GDScriptParser::ClassNode *current = p_type.class_type;
+		while (current != nullptr) {
+			if (current->identifier != nullptr) {
+				parts.insert(0, String(current->identifier->name));
+			}
+			current = current->outer;
+		}
+		if (!parts.is_empty()) {
+			String joined = parts[0];
+			for (int i = 1; i < parts.size(); i++) {
+				joined += "." + parts[i];
+			}
+			return StringName(joined);
+		}
+	}
+
+	if (p_type.kind == GDScriptParser::DataType::SCRIPT && p_type.script_type.is_valid()) {
+		const StringName global_name = p_type.script_type->get_global_name();
+		if (global_name != StringName()) {
+			return global_name;
+		}
+	}
+
+	if (p_type.native_type != StringName()) {
+		return p_type.native_type;
+	}
+
+	return StringName(p_type.to_string());
+}
+
+void GDScriptAnalyzer::reduce_member_ref(GDScriptParser::MemberRefNode *p_member_ref) {
+	if (p_member_ref->base == nullptr || p_member_ref->member == nullptr) {
+		return;
+	}
+
+	reduce_expression(p_member_ref->base);
+
+	GDScriptParser::DataType base_type = p_member_ref->base->type_constraint;
+	if (!base_type.is_set() || base_type.is_variant()) {
+		push_error(R"(Left side of "::" must be a known type.)", p_member_ref->base);
+		return;
+	}
+	if (!base_type.is_meta_type) {
+		push_error(R"(Left side of "::" must be a type name, not a value. Use "TypeName::member".)", p_member_ref->base);
+		return;
+	}
+
+	const StringName member_name = p_member_ref->member->name;
+	bool found = false;
+	bool found_constant = false;
+	MemberRef::Kind kind = MemberRef::KIND_PROPERTY;
+
+	GDScriptParser::DataType base = base_type;
+	while (base.kind == GDScriptParser::DataType::CLASS && base.class_type != nullptr) {
+		resolve_class_interface(base.class_type, p_member_ref);
+		if (base.class_type->has_member(member_name)) {
+			resolve_class_member(base.class_type, member_name, p_member_ref);
+			const GDScriptParser::ClassNode::Member member = base.class_type->get_member(member_name);
+			switch (member.type) {
+				case GDScriptParser::ClassNode::Member::VARIABLE: {
+					found = true;
+					kind = MemberRef::KIND_PROPERTY;
+				} break;
+				case GDScriptParser::ClassNode::Member::FUNCTION: {
+					found = true;
+					kind = MemberRef::KIND_METHOD;
+				} break;
+				case GDScriptParser::ClassNode::Member::SIGNAL: {
+					found = true;
+					kind = MemberRef::KIND_SIGNAL;
+				} break;
+				case GDScriptParser::ClassNode::Member::CONSTANT:
+				case GDScriptParser::ClassNode::Member::ENUM:
+				case GDScriptParser::ClassNode::Member::ENUM_VALUE: {
+					found_constant = true;
+				} break;
+				default:
+					break;
+			}
+			break;
+		}
+
+		if (base.class_type->base_type.kind == GDScriptParser::DataType::CLASS) {
+			base = base.class_type->base_type;
+			base.is_meta_type = true;
+		} else {
+			base = base.class_type->base_type;
+			base.is_meta_type = true;
+			break;
+		}
+	}
+
+	if (!found && !found_constant && base.kind == GDScriptParser::DataType::SCRIPT && base.script_type.is_valid()) {
+		List<PropertyInfo> property_list;
+		base.script_type->get_script_property_list(&property_list);
+		for (const PropertyInfo &property_info : property_list) {
+			if (property_info.name == member_name) {
+				found = true;
+				kind = MemberRef::KIND_PROPERTY;
+				break;
+			}
+		}
+
+		if (!found) {
+			const MethodInfo method_info = base.script_type->get_method_info(member_name);
+			if (method_info.name == member_name) {
+				found = true;
+				kind = MemberRef::KIND_METHOD;
+			}
+		}
+
+		if (!found) {
+			List<MethodInfo> signal_list;
+			base.script_type->get_script_signal_list(&signal_list);
+			for (const MethodInfo &signal_info : signal_list) {
+				if (signal_info.name == member_name) {
+					found = true;
+					kind = MemberRef::KIND_SIGNAL;
+					break;
+				}
+			}
+		}
+
+		if (!found) {
+			HashMap<StringName, Variant> constant_map;
+			base.script_type->get_constants(&constant_map);
+			if (constant_map.has(member_name)) {
+				found_constant = true;
+			}
+		}
+	}
+
+	if (!found && !found_constant) {
+		const StringName &native = base.native_type != StringName() ? base.native_type : base_type.native_type;
+		if (class_exists(native)) {
+			if (ClassDB::has_property(native, member_name)) {
+				found = true;
+				kind = MemberRef::KIND_PROPERTY;
+			} else if (ClassDB::has_method(native, member_name)) {
+				found = true;
+				kind = MemberRef::KIND_METHOD;
+			} else if (ClassDB::has_signal(native, member_name)) {
+				found = true;
+				kind = MemberRef::KIND_SIGNAL;
+			} else if (ClassDB::has_integer_constant(native, member_name) || ClassDB::has_enum(native, member_name)) {
+				found_constant = true;
+			}
+		}
+	}
+
+	if (found_constant && !found) {
+		push_error(vformat(R"(Member "%s" is a constant; use "%s.%s" for value access. "::" is for property, method, and signal references.)", member_name, _member_ref_owner_type_name(base_type), member_name), p_member_ref->member);
+		return;
+	}
+
+	if (!found) {
+		push_error(vformat(R"(Member "%s" not found on type "%s".)", member_name, base_type.to_string()), p_member_ref->member);
+		return;
+	}
+
+	// Keep the written left-hand type as owner identity (not the inherited declarer).
+	const Ref<MemberRef> member_ref = MemberRef::create(_member_ref_owner_type_name(base_type), member_name, kind);
+	p_member_ref->is_constant = true;
+	p_member_ref->reduced_value = member_ref;
+	p_member_ref->type_constraint = type_from_variant(p_member_ref->reduced_value, p_member_ref);
+}
 	if (!p_preload->path) {
 		return;
 	}
