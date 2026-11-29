@@ -35,6 +35,7 @@
 #include "gdscript.h"
 #include "gdscript_annotation.h"
 #include "gdscript_cache.h"
+#include "gdscript_member_ref.h"
 #include "gdscript_parser.h"
 #include "gdscript_resource_format.h"
 #include "gdscript_tokenizer_buffer.h"
@@ -143,6 +144,7 @@ void initialize_gdscript_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(GDScript);
 		GDREGISTER_ABSTRACT_CLASS(GDScriptAnnotation);
 		GDREGISTER_ABSTRACT_CLASS(AnnotationUtils);
+		GDREGISTER_CLASS(MemberRef);
 		GDREGISTER_CLASS(ScriptInfo);
 		GDREGISTER_CLASS(VariableInfo);
 		GDREGISTER_CLASS(FunctionInfo);

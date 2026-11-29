@@ -136,6 +136,7 @@ static const char *token_names[] = {
 	"..", // PERIOD_PERIOD,
 	"...", // PERIOD_PERIOD_PERIOD,
 	":", // COLON,
+	"::", // DOUBLE_COLON,
 	"$", // DOLLAR,
 	"->", // FORWARD_ARROW,
 	"_", // UNDERSCORE,
@@ -1460,6 +1461,10 @@ GDScriptTokenizer::Token GDScriptTokenizerText::scan() {
 		case ',':
 			return make_token(Token::COMMA);
 		case ':':
+			if (_peek() == ':') {
+				_advance();
+				return make_token(Token::DOUBLE_COLON);
+			}
 			return make_token(Token::COLON);
 		case ';':
 			return make_token(Token::SEMICOLON);

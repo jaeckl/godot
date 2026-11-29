@@ -1,0 +1,2 @@
+GDTEST_ANALYZER_ERROR
+>> ERROR at line 7: Left side of "::" must be a type name, not a value. Use "TypeName::member".

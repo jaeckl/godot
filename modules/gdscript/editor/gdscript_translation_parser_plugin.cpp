@@ -272,6 +272,9 @@ void GDScriptEditorTranslationParserPlugin::_assess_expression(const GDScriptPar
 		case GDScriptParser::Node::LAMBDA: {
 			_traverse_function(static_cast<const GDScriptParser::LambdaNode *>(p_expression)->function);
 		} break;
+		case GDScriptParser::Node::MEMBER_REF: {
+			_assess_expression(static_cast<const GDScriptParser::MemberRefNode *>(p_expression)->base);
+		} break;
 		case GDScriptParser::Node::SUBSCRIPT: {
 			const GDScriptParser::SubscriptNode *subscript_node = static_cast<const GDScriptParser::SubscriptNode *>(p_expression);
 			_assess_expression(subscript_node->base);
