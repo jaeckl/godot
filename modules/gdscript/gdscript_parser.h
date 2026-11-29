@@ -82,6 +82,7 @@ public:
 	struct LiteralNode;
 	struct MatchNode;
 	struct MatchBranchNode;
+	struct MemberRefNode;
 	struct ParameterNode;
 	struct PassNode;
 	struct PatternNode;
@@ -334,6 +335,7 @@ public:
 			LITERAL,
 			MATCH,
 			MATCH_BRANCH,
+			MEMBER_REF,
 			PARAMETER,
 			PASS,
 			PATTERN,
@@ -1029,6 +1031,15 @@ public:
 		}
 	};
 
+	struct MemberRefNode : public ExpressionNode {
+		ExpressionNode *base = nullptr;
+		IdentifierNode *member = nullptr;
+
+		MemberRefNode() {
+			type = MEMBER_REF;
+		}
+	};
+
 	struct ParameterNode : public AssignableNode {
 		ParameterNode() {
 			type = PARAMETER;
@@ -1681,6 +1692,7 @@ private:
 	ExpressionNode *parse_cast(ExpressionNode *p_previous_operand, bool p_can_assign);
 	ExpressionNode *parse_await(ExpressionNode *p_previous_operand, bool p_can_assign);
 	ExpressionNode *parse_attribute(ExpressionNode *p_previous_operand, bool p_can_assign);
+	ExpressionNode *parse_member_ref(ExpressionNode *p_previous_operand, bool p_can_assign);
 	ExpressionNode *parse_subscript(ExpressionNode *p_previous_operand, bool p_can_assign);
 	ExpressionNode *parse_lambda(ExpressionNode *p_previous_operand, bool p_can_assign);
 	ExpressionNode *parse_type_test(ExpressionNode *p_previous_operand, bool p_can_assign);
@@ -1771,6 +1783,7 @@ public:
 		void print_match(const MatchNode *p_match);
 		void print_match_branch(const MatchBranchNode *p_match_branch);
 		void print_match_pattern(const PatternNode *p_match_pattern);
+		void print_member_ref(const MemberRefNode *p_member_ref);
 		void print_parameter(const ParameterNode *p_parameter);
 		void print_preload(const PreloadNode *p_preload);
 		void print_return(const ReturnNode *p_return);
