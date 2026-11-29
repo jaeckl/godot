@@ -1,0 +1,2 @@
+GDTEST_ANALYZER_ERROR
+>> ERROR at line 6: Member "NOTIFICATION_POSTINITIALIZE" is a constant; use "RefCounted.NOTIFICATION_POSTINITIALIZE" for value access. "::" is for property, method, and signal references.
