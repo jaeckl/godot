@@ -4976,7 +4976,7 @@ void GDScriptAnalyzer::reduce_member_ref(GDScriptParser::MemberRefNode *p_member
 	}
 
 	if (!found) {
-		push_error(vformat(R"(Member "%s" not found on type "%s".)", member_name, base_type.to_string()), p_member_ref->member);
+		push_error(vformat(R"(Member "%s" not found on type "%s".)", member_name, _member_ref_owner_type_name(base_type)), p_member_ref->member);
 		return;
 	}
 
