@@ -54,6 +54,7 @@ private:
 
 protected:
 	static void _bind_methods();
+	virtual String _to_string() override;
 
 public:
 	static Ref<MemberRef> create(const StringName &p_owner_type_name, const StringName &p_member_name, Kind p_kind);
@@ -65,8 +66,6 @@ public:
 	bool equals(const Ref<MemberRef> &p_other) const;
 	uint32_t get_hash() const;
 	String as_string() const;
-
-	virtual String to_string() override;
 };
 
 VARIANT_ENUM_CAST(MemberRef::Kind);
