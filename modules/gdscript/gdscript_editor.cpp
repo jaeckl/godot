@@ -3721,6 +3721,35 @@ static void _find_call_arguments(GDScriptParser::CompletionContext &p_context, c
 				_find_identifiers_in_base(base, is_function, false, !_guess_expecting_callable(completion_context), options, 0);
 			}
 		} break;
+		case GDScriptParser::COMPLETION_MEMBER_REF: {
+			r_forced = true;
+			if (!completion_context.node || completion_context.node->type != GDScriptParser::Node::MEMBER_REF) {
+				break;
+			}
+			const GDScriptParser::MemberRefNode *member_ref = static_cast<const GDScriptParser::MemberRefNode *>(completion_context.node);
+			if (member_ref->base == nullptr) {
+				break;
+			}
+			GDScriptCompletionIdentifier base;
+			if (!_guess_expression_type(completion_context, member_ref->base, base)) {
+				break;
+			}
+			// `Type::` is a meta type, but MemberRef targets instance members too.
+			// List them as on an instance, without call braces (insert the bare name).
+			base.type.is_meta_type = false;
+			HashMap<String, EditorLanguage::CompletionOption> found;
+			_find_identifiers_in_base(base, false, false, false, found, 0);
+			for (const KeyValue<String, EditorLanguage::CompletionOption> &E : found) {
+				const EditorLanguage::CompletionOption &option = E.value;
+				if (option.kind == EditorLanguage::CompletionKind::CONSTANT || option.kind == EditorLanguage::CompletionKind::ENUM || option.kind == EditorLanguage::CompletionKind::CLASS) {
+					continue; // Analyzer rejects constants/enums for `::`; types are not MemberRef targets.
+				}
+				if (option.insert_text == "new") {
+					continue;
+				}
+				options.insert(option.display, option);
+			}
+		} break;
 		case GDScriptParser::COMPLETION_SUBSCRIPT: {
 			const GDScriptParser::SubscriptNode *subscript = static_cast<const GDScriptParser::SubscriptNode *>(completion_context.node);
 			GDScriptCompletionIdentifier base;
@@ -4419,7 +4448,7 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 	context.base = p_owner;
 
 	// Allows class functions with the names like built-ins to be handled properly.
-	if (context.type != GDScriptParser::COMPLETION_ATTRIBUTE) {
+	if (context.type != GDScriptParser::COMPLETION_ATTRIBUTE && context.type != GDScriptParser::COMPLETION_MEMBER_REF) {
 		// Need special checks for `assert` and `preload` as they are technically
 		// keywords, so are not registered in `GDScriptUtilityFunctions`.
 		if (GDScriptUtilityFunctions::function_exists(p_symbol) || p_symbol == "assert" || p_symbol == "preload") {
@@ -4668,6 +4697,22 @@ static Error _lookup_symbol_from_base(const GDScriptParser::DataType &p_base, co
 				break;
 			}
 
+			if (_lookup_symbol_from_base(base.type, p_symbol, r_result) == OK) {
+				return OK;
+			}
+		} break;
+		case GDScriptParser::COMPLETION_MEMBER_REF: {
+			if (context.node == nullptr || context.node->type != GDScriptParser::Node::MEMBER_REF) {
+				break;
+			}
+			const GDScriptParser::MemberRefNode *member_ref = static_cast<const GDScriptParser::MemberRefNode *>(context.node);
+			if (member_ref->base == nullptr) {
+				break;
+			}
+			GDScriptCompletionIdentifier base;
+			if (!_guess_expression_type(context, member_ref->base, base)) {
+				break;
+			}
 			if (_lookup_symbol_from_base(base.type, p_symbol, r_result) == OK) {
 				return OK;
 			}
