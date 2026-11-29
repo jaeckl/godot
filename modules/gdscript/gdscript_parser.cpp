@@ -3534,6 +3534,8 @@ GDScriptParser::ExpressionNode *GDScriptParser::parse_member_ref(ExpressionNode 
 	reset_extents(member_ref, p_previous_operand);
 	update_extents(member_ref);
 
+	make_completion_context(COMPLETION_MEMBER_REF, member_ref, -1);
+
 	member_ref->base = p_previous_operand;
 
 	if (current.is_node_name()) {
