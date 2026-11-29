@@ -1,0 +1,8 @@
+GDTEST_OK
+has base true
+has mark true
+has missing false
+base name UserAnnotationBase from_base 3
+mark order 9
+init base true 3
+each UserAnnotationBase:3
