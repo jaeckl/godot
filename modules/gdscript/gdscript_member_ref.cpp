@@ -60,7 +60,7 @@ String MemberRef::as_string() const {
 	return vformat("%s::%s", String(owner_type_name), String(member_name));
 }
 
-String MemberRef::to_string() {
+String MemberRef::_to_string() {
 	return as_string();
 }
 

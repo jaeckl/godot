@@ -1,4 +1,5 @@
 GDTEST_OK
+~~ WARNING at line 6: (UNUSED_SIGNAL) The signal "flipped" is declared but never explicitly used in the class.
 MemberRefOwner
 gold
 true
