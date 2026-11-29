@@ -1,0 +1,12 @@
+GDTEST_OK
+MemberRefOwner
+gold
+true
+MemberRefOwner::gold
+true
+true
+MemberRefOwner.Nested
+nested_value
+true
+false
+3
