@@ -2,10 +2,16 @@ name: 📦 Custom Editor Release
 
 # Publishes a reusable Linux editor binary from the integration branch `custom`.
 # Intended for annotation-addon CI and local downloads. Not part of upstream Godot CI.
+#
+# Cadence: not on PRs and not on every custom push. Run manually, or have the
+# weekly remote-rebase automation fire repository_dispatch type `custom-rebased`
+# when it finishes. (GitHub `schedule` only runs workflows that exist on the
+# default branch, so cron is intentionally omitted while this file lives on
+# `custom` only and `master` stays a fast-forward of upstream.)
 on:
-  push:
-    branches: [custom]
   workflow_dispatch:
+  repository_dispatch:
+    types: [custom-rebased]
 
 concurrency:
   group: custom-editor-release
@@ -21,15 +27,15 @@ env:
 jobs:
   linux-editor:
     name: Linux editor (custom)
-    # Only publish from the integration branch tip (including workflow_dispatch on `custom`).
-    if: github.repository == 'jaeckl/godot' && github.ref == 'refs/heads/custom'
+    if: github.repository == 'jaeckl/godot'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
 
     steps:
-      - name: Checkout
+      - name: Checkout custom
         uses: actions/checkout@v7
         with:
+          ref: custom
           submodules: recursive
 
       - name: Setup dependencies
