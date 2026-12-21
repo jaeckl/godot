@@ -28,6 +28,13 @@ const DATE_TIME := [
 	"TimePicker",
 ]
 
+const DIALOGS := [
+	"ContentDialog",
+	"Flyout",
+	"Popup",
+	"TeachingTip",
+]
+
 var _dark := false
 var _wallpaper: ColorRect
 var _mica: ColorRect
@@ -84,6 +91,48 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		_save_shot("dark-datetime")
+		_apply_theme(false)
+		_show_page("Dialogs and Flyouts")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_save_shot("light-dialogs")
+		_open_dialog_sample()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_save_shot("light-dialog-open")
+		_show_page("Dialogs and Flyouts")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_open_named_control("Win11Flyout", "open_flyout")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_save_shot("light-flyout-open")
+		_show_page("Dialogs and Flyouts")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_open_named_control("Win11Popup", "open_popup")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_save_shot("light-popup-open")
+		_show_page("Dialogs and Flyouts")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_open_named_control("Win11TeachingTip", "open_tip")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_save_shot("light-tip-open")
+		_apply_theme(true)
+		_show_page("Dialogs and Flyouts")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_save_shot("dark-dialogs")
 		get_tree().quit()
 
 
@@ -249,6 +298,11 @@ func _nav() -> Control:
 	dates.add_button(0, _glyph("chevron_down", Color(0.1, 0.1, 0.1, 0.9)), 0, false, "Collapse")
 	for name in DATE_TIME:
 		_add_tree_item(_basic_tree, dates, name, _glyph_for(name), name)
+	var dialogs := _add_tree_item(_basic_tree, basic_root, "Dialogs and Flyouts", "dialog", "Dialogs and Flyouts")
+	dialogs.collapsed = false
+	dialogs.add_button(0, _glyph("chevron_down", Color(0.1, 0.1, 0.1, 0.9)), 0, false, "Collapse")
+	for name in DIALOGS:
+		_add_tree_item(_basic_tree, dialogs, name, _glyph_for(name), name)
 
 	_settings_tree = NAV_TREE.new()
 	_settings_tree.custom_minimum_size = Vector2(0, 44)
@@ -279,6 +333,10 @@ func _glyph_for(name: String) -> String:
 			return "calendar"
 		"TimePicker":
 			return "clock"
+		"ContentDialog", "Dialogs and Flyouts":
+			return "dialog"
+		"Flyout", "Popup", "TeachingTip":
+			return "flyout"
 		_:
 			return "button"
 
@@ -338,8 +396,8 @@ func _show_page(page: String) -> void:
 	_page_host.add_child(_page_header(page))
 	match page:
 		"Home":
-			_page_host.add_child(_caption("WinUI 3 Gallery-style home. Open All Controls, Basic Input, or Date and Time."))
-		"All Controls", "Basic Input", "Date and Time":
+			_page_host.add_child(_caption("WinUI 3 Gallery-style home. Open All Controls, Basic Input, Date and Time, or Dialogs and Flyouts."))
+		"All Controls", "Basic Input", "Date and Time", "Dialogs and Flyouts":
 			_page_host.add_child(_caption("Controls implemented as Win11 Control nodes."))
 			var grid := GridContainer.new()
 			grid.columns = 2
@@ -348,10 +406,12 @@ func _show_page(page: String) -> void:
 			grid.add_theme_constant_override("v_separation", 12)
 			_page_host.add_child(grid)
 			var names: Array = []
-			if page != "Date and Time":
+			if page == "All Controls" or page == "Basic Input":
 				names.append_array(BASIC_INPUT)
-			if page != "Basic Input":
+			if page == "All Controls" or page == "Date and Time":
 				names.append_array(DATE_TIME)
+			if page == "All Controls" or page == "Dialogs and Flyouts":
+				names.append_array(DIALOGS)
 			for name in names:
 				grid.add_child(_sample_card(str(name), _control_sample(str(name))))
 		"Settings":
@@ -364,6 +424,11 @@ func _show_page(page: String) -> void:
 		var item := _tree_items[page] as TreeItem
 		if not item.is_selected(0):
 			item.select(0)
+		if item.get_tree() == _basic_tree:
+			var reveal := item
+			if page == "Dialogs and Flyouts" and item.get_child_count() > 0:
+				reveal = item.get_children()[-1]
+			_basic_tree.scroll_to_item(reveal)
 	_refresh_icons(Windows11Theme.tokens(_dark).text)
 	_showing_page = false
 
@@ -516,9 +581,44 @@ func _control_sample(name: String) -> Control:
 			headed.header = "Arrival time"
 			headed.minute_increment = 15
 			box.add_child(headed)
+		"ContentDialog":
+			box.add_child(_dialog_sample("Show dialog", "Save your work?", "Save", "Don't Save", true))
+			box.add_child(_dialog_sample("Show dialog without a default action", "Replace file?", "Replace", "Keep", false))
+		"Flyout":
+			box.add_child(Win11Flyout.new())
+		"Popup":
+			box.add_child(Win11Popup.new())
+		"TeachingTip":
+			var targeted := Win11TeachingTip.new()
+			box.add_child(targeted)
+			var plain := Win11TeachingTip.new()
+			plain.targeted = false
+			plain.action_button_text = "Action button"
+			plain.close_button_text = "Close button"
+			box.add_child(plain)
 		_:
 			box.add_child(_caption("No sample for %s." % name))
 	return box
+
+
+func _dialog_sample(button_text: String, title: String, primary: String, secondary: String, default_primary: bool) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var dialog := Win11ContentDialog.new()
+	dialog.title = title
+	dialog.primary_button_text = primary
+	dialog.secondary_button_text = secondary
+	dialog.default_primary = default_primary
+	row.add_child(dialog)
+	var button := Win11Button.new()
+	button.text = button_text
+	button.pressed.connect(dialog.show_dialog)
+	row.add_child(button)
+	var result := Label.new()
+	result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dialog.closed.connect(func(value: String) -> void: result.text = value)
+	row.add_child(result)
+	return row
 
 
 func _tab_view() -> Control:
@@ -675,7 +775,7 @@ func _refresh_nav_chevron(color: Color = Color(0, 0, 0, 0)) -> void:
 		return
 	if color.a == 0.0:
 		color = Windows11Theme.tokens(_dark).text
-	for page in ["Basic Input", "Date and Time"]:
+	for page in ["Basic Input", "Date and Time", "Dialogs and Flyouts"]:
 		var item := _tree_items.get(page) as TreeItem
 		if item == null or item.get_button_count(0) == 0:
 			continue
@@ -715,6 +815,20 @@ func _on_toggle_theme() -> void:
 func _open_menu_for_capture() -> void:
 	if _file_menu:
 		_file_menu.show_popup()
+
+
+func _open_dialog_sample() -> void:
+	_open_named_control("Win11ContentDialog", "show_dialog")
+
+
+func _open_named_control(script_class: String, method: String) -> void:
+	for node in find_children("*", "", true, false):
+		var script := node.get_script() as Script
+		if node.is_queued_for_deletion():
+			continue
+		if script and script.get_global_name() == script_class and node.has_method(method):
+			node.call(method)
+			return
 
 
 func _save_shot(tag: String) -> void:
@@ -795,6 +909,14 @@ func _glyph(kind: String, color: Color) -> ImageTexture:
 			_dot(img, 8, 8, color)
 			_line(img, Vector2(8, 8), Vector2(8, 4), color)
 			_line(img, Vector2(8, 8), Vector2(12, 8), color)
+		"dialog":
+			_rect(img, 2, 3, 12, 10, color)
+			_line(img, Vector2(4, 11), Vector2(7, 11), color)
+			_line(img, Vector2(9, 11), Vector2(12, 11), color)
+		"flyout":
+			_rect(img, 2, 2, 12, 8, color)
+			_line(img, Vector2(6, 10), Vector2(8, 13), color)
+			_line(img, Vector2(8, 13), Vector2(10, 10), color)
 		"save":
 			_rect(img, 2, 2, 12, 12, color)
 			_rect(img, 5, 2, 6, 4, color)
