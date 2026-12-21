@@ -21,6 +21,13 @@ const BASIC_INPUT := [
 	"ToggleSwitch",
 ]
 
+const DATE_TIME := [
+	"CalendarDatePicker",
+	"CalendarView",
+	"DatePicker",
+	"TimePicker",
+]
+
 var _dark := false
 var _wallpaper: ColorRect
 var _mica: ColorRect
@@ -64,6 +71,19 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		_save_shot("light-menu")
+		if _file_menu:
+			_file_menu.get_popup().hide()
+		_show_page("Date and Time")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_save_shot("light-datetime")
+		_apply_theme(true)
+		_show_page("Date and Time")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_save_shot("dark-datetime")
 		get_tree().quit()
 
 
@@ -224,6 +244,11 @@ func _nav() -> Control:
 	basic.add_button(0, _glyph("chevron_down", Color(0.1, 0.1, 0.1, 0.9)), 0, false, "Collapse")
 	for name in BASIC_INPUT:
 		_add_tree_item(_basic_tree, basic, name, _glyph_for(name), name)
+	var dates := _add_tree_item(_basic_tree, basic_root, "Date and Time", "calendar", "Date and Time")
+	dates.collapsed = false
+	dates.add_button(0, _glyph("chevron_down", Color(0.1, 0.1, 0.1, 0.9)), 0, false, "Collapse")
+	for name in DATE_TIME:
+		_add_tree_item(_basic_tree, dates, name, _glyph_for(name), name)
 
 	_settings_tree = NAV_TREE.new()
 	_settings_tree.custom_minimum_size = Vector2(0, 44)
@@ -250,6 +275,10 @@ func _glyph_for(name: String) -> String:
 			return "slider"
 		"ToggleSwitch", "ToggleButton":
 			return "checkbox"
+		"CalendarDatePicker", "CalendarView", "DatePicker", "Date and Time":
+			return "calendar"
+		"TimePicker":
+			return "clock"
 		_:
 			return "button"
 
@@ -309,17 +338,22 @@ func _show_page(page: String) -> void:
 	_page_host.add_child(_page_header(page))
 	match page:
 		"Home":
-			_page_host.add_child(_caption("WinUI 3 Gallery-style home. Open All Controls or Basic Input."))
-		"All Controls", "Basic Input":
-			_page_host.add_child(_caption("Basic Input controls implemented as Win11 Control nodes."))
+			_page_host.add_child(_caption("WinUI 3 Gallery-style home. Open All Controls, Basic Input, or Date and Time."))
+		"All Controls", "Basic Input", "Date and Time":
+			_page_host.add_child(_caption("Controls implemented as Win11 Control nodes."))
 			var grid := GridContainer.new()
 			grid.columns = 2
 			grid.size_flags_horizontal = SIZE_EXPAND_FILL
 			grid.add_theme_constant_override("h_separation", 12)
 			grid.add_theme_constant_override("v_separation", 12)
 			_page_host.add_child(grid)
-			for name in BASIC_INPUT:
-				grid.add_child(_sample_card(name, _control_sample(name)))
+			var names: Array = []
+			if page != "Date and Time":
+				names.append_array(BASIC_INPUT)
+			if page != "Basic Input":
+				names.append_array(DATE_TIME)
+			for name in names:
+				grid.add_child(_sample_card(str(name), _control_sample(str(name))))
 		"Settings":
 			_page_host.add_child(_caption("Use Toggle theme in the title bar to switch light and dark."))
 		_:
@@ -470,6 +504,18 @@ func _control_sample(name: String) -> Control:
 			var off := Win11ToggleSwitch.new()
 			off.header = "Off ToggleSwitch"
 			box.add_child(off)
+		"CalendarDatePicker":
+			box.add_child(Win11CalendarDatePicker.new())
+		"CalendarView":
+			box.add_child(Win11CalendarView.new())
+		"DatePicker":
+			box.add_child(Win11DatePicker.new())
+		"TimePicker":
+			box.add_child(Win11TimePicker.new())
+			var headed := Win11TimePicker.new()
+			headed.header = "Arrival time"
+			headed.minute_increment = 15
+			box.add_child(headed)
 		_:
 			box.add_child(_caption("No sample for %s." % name))
 	return box
@@ -627,13 +673,14 @@ func _apply_tree_icons(color: Color) -> void:
 func _refresh_nav_chevron(color: Color = Color(0, 0, 0, 0)) -> void:
 	if _basic_tree == null:
 		return
-	var basic := _tree_items.get("Basic Input") as TreeItem
-	if basic == null or basic.get_button_count(0) == 0:
-		return
 	if color.a == 0.0:
 		color = Windows11Theme.tokens(_dark).text
-	var glyph := "chevron_right" if basic.collapsed else "chevron_down"
-	basic.set_button(0, 0, _glyph(glyph, color))
+	for page in ["Basic Input", "Date and Time"]:
+		var item := _tree_items.get(page) as TreeItem
+		if item == null or item.get_button_count(0) == 0:
+			continue
+		var glyph := "chevron_right" if item.collapsed else "chevron_down"
+		item.set_button(0, 0, _glyph(glyph, color))
 
 
 func _walk_tree_icons(item: TreeItem, color: Color) -> void:
@@ -739,6 +786,15 @@ func _glyph(kind: String, color: Color) -> ImageTexture:
 		"chevron_right":
 			_line(img, Vector2(6, 3), Vector2(11, 8), color)
 			_line(img, Vector2(11, 8), Vector2(6, 13), color)
+		"calendar":
+			_rect(img, 2, 3, 12, 11, color)
+			_line(img, Vector2(5, 1), Vector2(5, 5), color)
+			_line(img, Vector2(11, 1), Vector2(11, 5), color)
+			_line(img, Vector2(2, 7), Vector2(14, 7), color)
+		"clock":
+			_dot(img, 8, 8, color)
+			_line(img, Vector2(8, 8), Vector2(8, 4), color)
+			_line(img, Vector2(8, 8), Vector2(12, 8), color)
 		"save":
 			_rect(img, 2, 2, 12, 12, color)
 			_rect(img, 5, 2, 6, 4, color)
