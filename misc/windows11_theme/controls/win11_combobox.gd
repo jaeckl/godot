@@ -6,7 +6,9 @@ class_name Win11ComboBox
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(maxf(custom_minimum_size.x, 200.0), maxf(custom_minimum_size.y, 32.0))
+	# ComboBoxThemeMinWidth 64, ComboBoxMinHeight 32.
+	custom_minimum_size = Vector2(maxf(custom_minimum_size.x, 64.0), maxf(custom_minimum_size.y, 32.0))
+	size_flags_horizontal = SIZE_SHRINK_BEGIN
 	if item_count == 0:
 		add_item("Blue")
 		add_item("Green")

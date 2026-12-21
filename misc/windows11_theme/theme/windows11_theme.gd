@@ -3,8 +3,8 @@ extends RefCounted
 class_name Windows11Theme
 
 ## Builds a Godot Theme from WinUI 3 / Windows 11 tokens.
-## Values come from microsoft-ui-xaml Common_themeresources_any.xaml
-## and the control pages in microsoft/WinUI-Gallery.
+## Padding, height, and radius values come from microsoft-ui-xaml
+## control theme resources (default density, not Compact.xaml).
 
 const FONT_REGULAR := "res://fonts/Selawik-Regular.ttf"
 const FONT_SEMIBOLD := "res://fonts/Selawik-Semibold.ttf"
@@ -246,7 +246,8 @@ static func _style_label(theme: Theme, t: Dictionary, regular: Font, semibold: F
 
 
 static func _style_panel(theme: Theme, t: Dictionary) -> void:
-	var card := _flat(t.card_fill, 8, t.card_stroke, 1, 12, 12, 12, 12)
+	# ExpanderContentPadding / surface-to-edge text: 16.
+	var card := _flat(t.card_fill, 8, t.card_stroke, 1, 16, 16, 16, 16)
 	var layer := _flat(t.layer, 8, t.card_stroke, 1, 0, 0, 0, 0)
 	var window := _flat(t.layer, 8, t.surface_stroke, 1, 0, 0, 0, 0)
 	window.shadow_color = t.shadow
@@ -332,10 +333,17 @@ static func _style_button(theme: Theme, t: Dictionary, regular: Font, focus: Sty
 		theme.set_color("font_pressed_color", "ToggleButton", t.text_on_accent)
 		theme.set_color("font_hover_pressed_color", "ToggleButton", t.text_on_accent)
 		theme.set_color("font_disabled_color", "ToggleButton", t.text_disabled)
+		# SplitButtonPadding 11,6,11,7.
 		var split_p := _elevation_button(t.fill, t, false, false)
+		split_p.content_margin_top = 6
+		split_p.content_margin_bottom = 7
 		split_p.corner_radius_top_right = 0
 		split_p.corner_radius_bottom_right = 0
 		var split_d := _elevation_button(t.fill, t, false, false)
+		split_d.content_margin_left = 8
+		split_d.content_margin_right = 12
+		split_d.content_margin_top = 6
+		split_d.content_margin_bottom = 7
 		split_d.corner_radius_top_left = 0
 		split_d.corner_radius_bottom_left = 0
 		theme.set_type_variation("SplitButtonPrimary", "Button")
@@ -349,9 +357,10 @@ static func _style_button(theme: Theme, t: Dictionary, regular: Font, focus: Sty
 		theme.set_stylebox("pressed", "SplitButtonDrop", _elevation_button(t.fill_pressed, t, true, false))
 		theme.set_stylebox("focus", "SplitButtonDrop", focus)
 		theme.set_type_variation("AppBarButton", "Button")
-		var app_n := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
-		var app_h := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
-		var app_p := _flat(t.subtle_pressed, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+		# Compact AppBar text buttons use 12 px side margin; icon buttons sit in a 48 px bar.
+		var app_n := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 12, 6, 12, 6)
+		var app_h := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 12, 6, 12, 6)
+		var app_p := _flat(t.subtle_pressed, 4, Color(0, 0, 0, 0), 0, 12, 6, 12, 6)
 		theme.set_stylebox("normal", "AppBarButton", app_n)
 		theme.set_stylebox("hover", "AppBarButton", app_h)
 		theme.set_stylebox("pressed", "AppBarButton", app_p)
@@ -423,6 +432,7 @@ static func _style_checkbox(theme: Theme, t: Dictionary, regular: Font, focus: S
 	theme.set_color("font_hover_pressed_color", "CheckBox", t.text_secondary)
 	theme.set_color("font_focus_color", "CheckBox", t.text)
 	theme.set_color("font_disabled_color", "CheckBox", t.text_disabled)
+	# CheckBoxPadding left 8; RadioButton padding left 8.
 	theme.set_constant("h_separation", "CheckBox", 8)
 	theme.set_color("checkbox_checked_color", "CheckBox", Color(1, 1, 1, 1))
 	theme.set_color("checkbox_unchecked_color", "CheckBox", Color(1, 1, 1, 1))
@@ -438,11 +448,10 @@ static func _style_checkbox(theme: Theme, t: Dictionary, regular: Font, focus: S
 
 static func _style_slider(theme: Theme, t: Dictionary, focus: StyleBoxFlat, dark: bool) -> void:
 	for type in ["HSlider", "VSlider"]:
-		var track := _flat(t.strong_fill, 2, Color(0, 0, 0, 0), 0, 0, 0, 0, 0)
-		track.content_margin_top = 2
-		track.content_margin_bottom = 2
-		var fill := _flat(t.accent_fill, 2, Color(0, 0, 0, 0), 0, 0, 0, 0, 0)
-		var fill_h := _flat(t.accent_fill_hover, 2, Color(0, 0, 0, 0), 0, 0, 0, 0, 0)
+		# SliderTrackThemeHeight 4, SliderTrackCornerRadius 2.
+		var track := _flat(t.strong_fill, 2, Color(0, 0, 0, 0), 0, 0, 2, 0, 2)
+		var fill := _flat(t.accent_fill, 2, Color(0, 0, 0, 0), 0, 0, 2, 0, 2)
+		var fill_h := _flat(t.accent_fill_hover, 2, Color(0, 0, 0, 0), 0, 0, 2, 0, 2)
 		theme.set_stylebox("slider", type, track)
 		theme.set_stylebox("grabber_area", type, fill)
 		theme.set_stylebox("grabber_area_highlight", type, fill_h)
@@ -455,10 +464,11 @@ static func _style_slider(theme: Theme, t: Dictionary, focus: StyleBoxFlat, dark
 
 
 static func _style_scrollbar(theme: Theme, t: Dictionary, focus: StyleBoxFlat) -> void:
-	var track_h := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 0, 2, 0, 2)
-	var track_v := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 2, 0, 2, 0)
-	var grab := _flat(t.strong_fill, 4, Color(0, 0, 0, 0), 0, 4, 4, 4, 4)
-	var grab_h := _flat(t.strong_fill, 4, Color(0, 0, 0, 0), 0, 4, 4, 4, 4)
+	# ScrollBarSize 12; expanded thumb is 6 px inside the 12 px track.
+	var track_h := _flat(Color(0, 0, 0, 0), 3, Color(0, 0, 0, 0), 0, 0, 3, 0, 3)
+	var track_v := _flat(Color(0, 0, 0, 0), 3, Color(0, 0, 0, 0), 0, 3, 0, 3, 0)
+	var grab := _flat(t.strong_fill, 3, Color(0, 0, 0, 0), 0, 3, 3, 3, 3)
+	var grab_h := _flat(t.strong_fill, 3, Color(0, 0, 0, 0), 0, 3, 3, 3, 3)
 	grab_h.bg_color = t.text_secondary
 	var grab_p := grab_h.duplicate()
 	for pair in [["HScrollBar", track_h], ["VScrollBar", track_v]]:
@@ -480,19 +490,21 @@ static func _style_scrollbar(theme: Theme, t: Dictionary, focus: StyleBoxFlat) -
 static func _style_tabs(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
 	# WinUI TabView: selected tab is a filled rounded header that joins the
 	# content surface. Unselected tabs stay flat on the strip.
-	var selected := _flat(t.tab_fill, 8, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+	# TabViewSelectedItemHeaderPadding 9,3,5,4; unselected with close 8,3,4,3.
+	var selected := _flat(t.tab_fill, 8, Color(0, 0, 0, 0), 0, 9, 3, 5, 4)
 	selected.corner_radius_bottom_left = 0
 	selected.corner_radius_bottom_right = 0
 	selected.expand_margin_bottom = 4
-	var hovered := _flat(t.subtle_hover, 8, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+	var hovered := _flat(t.subtle_hover, 8, Color(0, 0, 0, 0), 0, 8, 3, 4, 3)
 	hovered.corner_radius_bottom_left = 0
 	hovered.corner_radius_bottom_right = 0
-	var unselected := _flat(Color(0, 0, 0, 0), 8, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+	var unselected := _flat(Color(0, 0, 0, 0), 8, Color(0, 0, 0, 0), 0, 8, 3, 4, 3)
 	var disabled := unselected.duplicate()
-	var panel := _flat(t.tab_fill, 8, Color(0, 0, 0, 0), 0, 12, 12, 12, 12)
+	var panel := _flat(t.tab_fill, 8, Color(0, 0, 0, 0), 0, 16, 16, 16, 16)
 	panel.corner_radius_top_left = 0
 	panel.corner_radius_top_right = 0
-	var strip := _flat(t.tab_strip, 0, Color(0, 0, 0, 0), 0, 4, 4, 4, 0)
+	# TabViewHeaderPadding 0,8,0,0.
+	var strip := _flat(t.tab_strip, 0, Color(0, 0, 0, 0), 0, 0, 8, 0, 0)
 	var close := _close_icon(t.text)
 	for type in ["TabContainer", "TabBar"]:
 		theme.set_stylebox("tab_selected", type, selected)
@@ -501,7 +513,7 @@ static func _style_tabs(theme: Theme, t: Dictionary, regular: Font, focus: Style
 		theme.set_stylebox("tab_disabled", type, disabled)
 		theme.set_stylebox("tab_focus", type, focus)
 		theme.set_font("font", type, regular)
-		theme.set_font_size("font_size", type, 14)
+		theme.set_font_size("font_size", type, 12)
 		theme.set_color("font_selected_color", type, t.text)
 		theme.set_color("font_hovered_color", type, t.text)
 		theme.set_color("font_unselected_color", type, t.text_secondary)
@@ -510,11 +522,12 @@ static func _style_tabs(theme: Theme, t: Dictionary, regular: Font, focus: Style
 		theme.set_color("icon_hovered_color", type, t.text)
 		theme.set_color("icon_unselected_color", type, t.text_secondary)
 		theme.set_color("icon_disabled_color", type, t.text_disabled)
-		theme.set_constant("tab_separation", type, 4)
+		theme.set_constant("tab_separation", type, 0)
 		theme.set_constant("icon_max_width", type, 16)
-	theme.set_constant("side_margin", "TabContainer", 8)
-	theme.set_constant("icon_separation", "TabContainer", 8)
-	theme.set_constant("h_separation", "TabBar", 8)
+	theme.set_constant("side_margin", "TabContainer", 0)
+	# TabViewItemHeaderIconMargin right 10.
+	theme.set_constant("icon_separation", "TabContainer", 10)
+	theme.set_constant("h_separation", "TabBar", 10)
 	theme.set_stylebox("panel", "TabContainer", panel)
 	theme.set_stylebox("tabbar_background", "TabContainer", strip)
 	theme.set_icon("close", "TabBar", close)
@@ -527,11 +540,13 @@ static func _style_tabs(theme: Theme, t: Dictionary, regular: Font, focus: Style
 
 
 static func _style_popup_menu(theme: Theme, t: Dictionary, regular: Font, dark: bool) -> void:
+	# MenuFlyoutPresenterThemePadding 0,2,0,2 plus MenuFlyoutItemMargin 4,2,4,2.
 	var panel := _flat(t.acrylic, 8, t.surface_stroke, 1, 4, 4, 4, 4)
 	panel.shadow_color = t.shadow
 	panel.shadow_size = 12
 	panel.shadow_offset = Vector2(0, 8)
-	var hover := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 4, 8, 4)
+	# MenuFlyoutItemThemePadding 11,8,11,9. Min item height is 32.
+	var hover := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 11, 8, 11, 9)
 	var sep := StyleBoxLine.new()
 	sep.color = t.divider
 	sep.thickness = 1
@@ -548,10 +563,11 @@ static func _style_popup_menu(theme: Theme, t: Dictionary, regular: Font, dark: 
 	theme.set_color("font_disabled_color", "PopupMenu", t.text_disabled)
 	theme.set_color("font_accelerator_color", "PopupMenu", t.text_secondary)
 	theme.set_color("font_separator_color", "PopupMenu", t.text_secondary)
-	theme.set_constant("v_separation", "PopupMenu", 4)
-	theme.set_constant("h_separation", "PopupMenu", 8)
-	theme.set_constant("item_start_padding", "PopupMenu", 8)
-	theme.set_constant("item_end_padding", "PopupMenu", 8)
+	# PopupMenu item height is the font height. 13 px separation brings the row near MenuFlyoutThemeMinHeight 32.
+	theme.set_constant("v_separation", "PopupMenu", 13)
+	theme.set_constant("h_separation", "PopupMenu", 12)
+	theme.set_constant("item_start_padding", "PopupMenu", 11)
+	theme.set_constant("item_end_padding", "PopupMenu", 11)
 	theme.set_icon("checked", "PopupMenu", _checkbox_icon(t, true, false, dark))
 	theme.set_icon("checked_disabled", "PopupMenu", _checkbox_icon(t, true, true, dark))
 	theme.set_icon("unchecked", "PopupMenu", _checkbox_icon(t, false, false, dark))
@@ -579,10 +595,20 @@ static func _style_tooltip(theme: Theme, t: Dictionary, regular: Font) -> void:
 
 
 static func _style_option(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat, dark: bool) -> void:
-	theme.set_stylebox("normal", "OptionButton", theme.get_stylebox("normal", "Button"))
-	theme.set_stylebox("hover", "OptionButton", theme.get_stylebox("hover", "Button"))
-	theme.set_stylebox("pressed", "OptionButton", theme.get_stylebox("pressed", "Button"))
-	theme.set_stylebox("disabled", "OptionButton", theme.get_stylebox("disabled", "Button"))
+	# ComboBoxPadding 12,5,0,7. Glyph is 12 px with a 14 px right margin.
+	var combo_n := _elevation_button(t.fill, t, false, false)
+	var combo_h := _elevation_button(t.fill_hover, t, false, false)
+	var combo_p := _elevation_button(t.fill_pressed, t, true, false)
+	var combo_d := _elevation_button(t.fill_disabled, t, false, true)
+	for box in [combo_n, combo_h, combo_p, combo_d]:
+		box.content_margin_left = 12
+		box.content_margin_top = 5
+		box.content_margin_right = 26
+		box.content_margin_bottom = 7
+	theme.set_stylebox("normal", "OptionButton", combo_n)
+	theme.set_stylebox("hover", "OptionButton", combo_h)
+	theme.set_stylebox("pressed", "OptionButton", combo_p)
+	theme.set_stylebox("disabled", "OptionButton", combo_d)
 	theme.set_stylebox("focus", "OptionButton", focus)
 	theme.set_font("font", "OptionButton", regular)
 	theme.set_font_size("font_size", "OptionButton", 14)
@@ -591,15 +617,16 @@ static func _style_option(theme: Theme, t: Dictionary, regular: Font, focus: Sty
 	theme.set_color("font_pressed_color", "OptionButton", t.text_secondary)
 	theme.set_color("font_disabled_color", "OptionButton", t.text_disabled)
 	theme.set_icon("arrow", "OptionButton", _chevron_icon(t.text_secondary, false, true))
-	theme.set_constant("arrow_margin", "OptionButton", 8)
+	theme.set_constant("arrow_margin", "OptionButton", 14)
 	theme.set_constant("h_separation", "OptionButton", 8)
 
 
 static func _style_menubar(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
-	var bar_n := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+	# MenuBarHeight 40; MenuBarItemButtonPadding 10,4,10,4; MenuBarItemMargin 4.
+	var bar_n := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 10, 4, 10, 4)
 	theme.set_stylebox("normal", "MenuBar", bar_n)
-	theme.set_stylebox("hover", "MenuBar", _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8))
-	theme.set_stylebox("pressed", "MenuBar", _flat(t.subtle_pressed, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8))
+	theme.set_stylebox("hover", "MenuBar", _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 10, 4, 10, 4))
+	theme.set_stylebox("pressed", "MenuBar", _flat(t.subtle_pressed, 4, Color(0, 0, 0, 0), 0, 10, 4, 10, 4))
 	theme.set_stylebox("disabled", "MenuBar", bar_n)
 	theme.set_stylebox("focus", "MenuBar", focus)
 	theme.set_font("font", "MenuBar", regular)
@@ -626,8 +653,10 @@ static func _style_separators(theme: Theme, t: Dictionary) -> void:
 	var horizontal := StyleBoxLine.new()
 	horizontal.color = t.divider
 	horizontal.thickness = 1
-	horizontal.content_margin_left = 8
-	horizontal.content_margin_right = 8
+	horizontal.content_margin_left = 0
+	horizontal.content_margin_right = 0
+	horizontal.content_margin_top = 3
+	horizontal.content_margin_bottom = 4
 	var vertical := StyleBoxLine.new()
 	vertical.color = t.divider
 	vertical.thickness = 1
@@ -636,8 +665,9 @@ static func _style_separators(theme: Theme, t: Dictionary) -> void:
 	vertical.content_margin_bottom = 8
 	theme.set_stylebox("separator", "HSeparator", horizontal)
 	theme.set_stylebox("separator", "VSeparator", vertical)
-	theme.set_constant("separation", "HSeparator", 12)
-	theme.set_constant("separation", "VSeparator", 12)
+	# NavigationViewItemSeparatorMargin 0,3,0,4. AppBarSeparatorMargin uses 8 vertically.
+	theme.set_constant("separation", "HSeparator", 8)
+	theme.set_constant("separation", "VSeparator", 5)
 
 
 static func _style_progress(theme: Theme, t: Dictionary) -> void:
@@ -652,10 +682,11 @@ static func _style_scroll_container(theme: Theme, focus: StyleBoxFlat) -> void:
 
 
 static func _style_tree(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
-	var selected := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 6, 8, 6)
+	# NavigationView item: min height 36, icon 16, content margin 4,-1,8,-1, button margin 4,2.
+	var selected := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 8, 8, 8)
 	selected.border_width_left = 3
 	selected.border_color = t.accent_fill
-	var hovered := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 6, 8, 6)
+	var hovered := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 8, 8, 8)
 	theme.set_stylebox("panel", "Tree", StyleBoxEmpty.new())
 	theme.set_stylebox("focus", "Tree", focus)
 	theme.set_stylebox("selected", "Tree", selected)
@@ -675,9 +706,9 @@ static func _style_tree(theme: Theme, t: Dictionary, regular: Font, focus: Style
 	theme.set_color("relationship_line_color", "Tree", Color(0, 0, 0, 0))
 	theme.set_constant("draw_guides", "Tree", 0)
 	theme.set_constant("draw_relationship_lines", "Tree", 0)
-	theme.set_constant("v_separation", "Tree", 2)
+	theme.set_constant("v_separation", "Tree", 4)
 	theme.set_constant("h_separation", "Tree", 8)
-	theme.set_constant("item_margin", "Tree", 12)
+	theme.set_constant("item_margin", "Tree", 16)
 	theme.set_constant("icon_max_width", "Tree", 16)
 	theme.set_icon("arrow", "Tree", _chevron_icon(t.text_secondary, false, true))
 	theme.set_icon("arrow_collapsed", "Tree", _chevron_icon(t.text_secondary, false, false))
@@ -715,7 +746,7 @@ static func _style_toggle_controls(theme: Theme, t: Dictionary, regular: Font, f
 	theme.set_color("font_hover_color", "CheckButton", t.text)
 	theme.set_color("font_pressed_color", "CheckButton", t.text)
 	theme.set_color("font_disabled_color", "CheckButton", t.text_disabled)
-	theme.set_constant("h_separation", "CheckButton", 8)
+	theme.set_constant("h_separation", "CheckButton", 12)
 	theme.set_icon("checked", "CheckButton", _switch_icon(t, true, false, dark))
 	theme.set_icon("checked_disabled", "CheckButton", _switch_icon(t, true, true, dark))
 	theme.set_icon("unchecked", "CheckButton", _switch_icon(t, false, false, dark))
@@ -730,6 +761,8 @@ static func _style_toggle_controls(theme: Theme, t: Dictionary, regular: Font, f
 	theme.set_font("font", "ToggleSwitch", regular)
 	theme.set_font_size("font_size", "ToggleSwitch", 14)
 	theme.set_color("font_color", "ToggleSwitch", t.text)
+	# Gap between the 40 px switch and its label is 12.
+	theme.set_constant("h_separation", "ToggleSwitch", 12)
 	theme.set_icon("checked", "ToggleSwitch", _switch_icon(t, true, false, dark))
 	theme.set_icon("checked_disabled", "ToggleSwitch", _switch_icon(t, true, true, dark))
 	theme.set_icon("unchecked", "ToggleSwitch", _switch_icon(t, false, false, dark))
@@ -784,12 +817,13 @@ static func _radio_icon(t: Dictionary, checked: bool, disabled: bool) -> ImageTe
 
 
 static func _slider_grabber(t: Dictionary, hover: bool, disabled: bool, dark: bool) -> ImageTexture:
-	var img := Image.create(20, 20, false, Image.FORMAT_RGBA8)
+	# SliderHorizontalThumbWidth/Height 18; inner thumb 12.
+	var img := Image.create(18, 18, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var outer: Color = t.solid_fill
 	var inner: Color = t.accent_disabled if disabled else (t.accent_fill_hover if hover else t.accent_fill)
-	_fill_circle(img, 10.0, 10.0, 9.0, outer, t.stroke_secondary)
-	_fill_circle(img, 10.0, 10.0, 6.0 if hover else 5.5, inner, Color(0, 0, 0, 0))
+	_fill_circle(img, 9.0, 9.0, 8.5, outer, t.stroke_secondary)
+	_fill_circle(img, 9.0, 9.0, 6.0 if hover else 5.5, inner, Color(0, 0, 0, 0))
 	return ImageTexture.create_from_image(img)
 
 

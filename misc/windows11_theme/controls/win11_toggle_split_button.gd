@@ -29,13 +29,13 @@ func _ready() -> void:
 	_action.text = text
 	_action.toggle_mode = true
 	_action.theme_type_variation = "ToggleButton"
-	_action.custom_minimum_size = Vector2(140, 32)
+	_action.custom_minimum_size = Vector2(120, 32)
 	_action.set_pressed_no_signal(button_pressed)
 	_action.toggled.connect(_on_toggled)
 	add_child(_action)
 
 	_drop = MenuButton.new()
-	_drop.custom_minimum_size = Vector2(32, 32)
+	_drop.custom_minimum_size = Vector2(35, 32)
 	_drop.theme_type_variation = "SplitButtonDrop"
 	_drop.tooltip_text = "More options"
 	_drop.icon = _chevron()

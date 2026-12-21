@@ -125,6 +125,7 @@ func _title_bar() -> Control:
 	toggle.name = "ThemeToggle"
 	toggle.text = "Toggle theme"
 	toggle.theme_type_variation = "SubtleButton"
+	toggle.custom_minimum_size = Vector2(120, 32)
 	toggle.pressed.connect(_on_toggle_theme)
 	row.add_child(toggle)
 	return bar
@@ -132,12 +133,14 @@ func _title_bar() -> Control:
 
 func _command_bar() -> Control:
 	var wrap := MarginContainer.new()
-	wrap.add_theme_constant_override("margin_left", 12)
-	wrap.add_theme_constant_override("margin_right", 12)
-	wrap.add_theme_constant_override("margin_top", 4)
-	wrap.add_theme_constant_override("margin_bottom", 8)
+	# Compact CommandBar height is 48. AppBarSeparatorMargin is 2,8,2,8.
+	wrap.custom_minimum_size = Vector2(0, 48)
+	wrap.add_theme_constant_override("margin_left", 4)
+	wrap.add_theme_constant_override("margin_right", 4)
+	wrap.add_theme_constant_override("margin_top", 0)
+	wrap.add_theme_constant_override("margin_bottom", 0)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
+	row.add_theme_constant_override("separation", 0)
 	wrap.add_child(row)
 
 	_file_menu = _app_bar_menu("File", ["New", "Open", "Save", "-", "Exit"])
@@ -146,9 +149,9 @@ func _command_bar() -> Control:
 	row.add_child(_app_bar_menu("View", ["Zoom in", "Zoom out", "Reset zoom"]))
 
 	var sep_wrap := CenterContainer.new()
-	sep_wrap.custom_minimum_size = Vector2(20, 36)
+	sep_wrap.custom_minimum_size = Vector2(5, 48)
 	var sep := ColorRect.new()
-	sep.custom_minimum_size = Vector2(1, 18)
+	sep.custom_minimum_size = Vector2(1, 32)
 	sep.color = Color(1, 1, 1, 0.18)
 	sep.set_meta("separator", true)
 	sep_wrap.add_child(sep)
@@ -157,7 +160,7 @@ func _command_bar() -> Control:
 	for kind in ["save", "share", "undo", "redo"]:
 		var icon_btn := Button.new()
 		icon_btn.theme_type_variation = "AppBarButton"
-		icon_btn.custom_minimum_size = Vector2(36, 36)
+		icon_btn.custom_minimum_size = Vector2(40, 40)
 		icon_btn.set_meta("glyph", kind)
 		icon_btn.tooltip_text = kind.capitalize()
 		row.add_child(icon_btn)
@@ -169,6 +172,7 @@ func _app_bar_menu(title: String, items: Array) -> MenuButton:
 	button.text = title
 	button.flat = true
 	button.theme_type_variation = "AppBarButton"
+	button.custom_minimum_size = Vector2(0, 40)
 	var popup := button.get_popup()
 	var id := 0
 	for item in items:
@@ -182,19 +186,20 @@ func _app_bar_menu(title: String, items: Array) -> MenuButton:
 
 func _nav() -> Control:
 	var nav := MarginContainer.new()
-	nav.custom_minimum_size = Vector2(260, 0)
+	# NavigationView OpenPaneLength default 320. Item rows are 36 px.
+	nav.custom_minimum_size = Vector2(320, 0)
 	nav.size_flags_vertical = SIZE_EXPAND_FILL
-	nav.add_theme_constant_override("margin_left", 8)
-	nav.add_theme_constant_override("margin_top", 8)
-	nav.add_theme_constant_override("margin_right", 8)
-	nav.add_theme_constant_override("margin_bottom", 12)
+	nav.add_theme_constant_override("margin_left", 4)
+	nav.add_theme_constant_override("margin_top", 4)
+	nav.add_theme_constant_override("margin_right", 4)
+	nav.add_theme_constant_override("margin_bottom", 4)
 	var box := VBoxContainer.new()
 	box.size_flags_vertical = SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 4)
 	nav.add_child(box)
 
 	_tree = Tree.new()
-	_tree.custom_minimum_size = Vector2(0, 72)
+	_tree.custom_minimum_size = Vector2(0, 80)
 	_tree.hide_root = true
 	_tree.select_mode = Tree.SELECT_ROW
 	_tree.item_selected.connect(_on_tree_selected.bind(_tree))
@@ -264,14 +269,15 @@ func _content() -> Control:
 	layer.add_child(scroll)
 	var pad := MarginContainer.new()
 	pad.size_flags_horizontal = SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_left", 36)
-	pad.add_theme_constant_override("margin_top", 28)
-	pad.add_theme_constant_override("margin_right", 36)
-	pad.add_theme_constant_override("margin_bottom", 32)
+	# NavigationView content margin is 24 px outside Minimal mode.
+	pad.add_theme_constant_override("margin_left", 24)
+	pad.add_theme_constant_override("margin_top", 24)
+	pad.add_theme_constant_override("margin_right", 24)
+	pad.add_theme_constant_override("margin_bottom", 24)
 	scroll.add_child(pad)
 	_page_host = VBoxContainer.new()
 	_page_host.size_flags_horizontal = SIZE_EXPAND_FILL
-	_page_host.add_theme_constant_override("separation", 16)
+	_page_host.add_theme_constant_override("separation", 12)
 	pad.add_child(_page_host)
 	return layer
 
@@ -305,8 +311,8 @@ func _show_page(page: String) -> void:
 			var grid := GridContainer.new()
 			grid.columns = 2
 			grid.size_flags_horizontal = SIZE_EXPAND_FILL
-			grid.add_theme_constant_override("h_separation", 16)
-			grid.add_theme_constant_override("v_separation", 16)
+			grid.add_theme_constant_override("h_separation", 12)
+			grid.add_theme_constant_override("v_separation", 12)
 			_page_host.add_child(grid)
 			for name in BASIC_INPUT:
 				grid.add_child(_sample_card(name, _control_sample(name)))
@@ -326,7 +332,7 @@ func _show_page(page: String) -> void:
 
 func _page_header(page: String) -> Control:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 8)
 	var h := Label.new()
 	h.text = page
 	h.theme_type_variation = "SubtitleLabel"
@@ -348,7 +354,7 @@ func _sample_card(title: String, body: Control) -> Control:
 	card.theme_type_variation = "CardPanel"
 	card.size_flags_horizontal = SIZE_EXPAND_FILL
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	card.add_child(box)
 	var lab := Label.new()
 	lab.text = title
@@ -360,7 +366,7 @@ func _sample_card(title: String, body: Control) -> Control:
 
 func _control_sample(name: String) -> Control:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	match name:
 		"Button":
 			var row := HBoxContainer.new()
@@ -422,6 +428,7 @@ func _control_sample(name: String) -> Control:
 		"ComboBox":
 			var header := Label.new()
 			header.text = "Colors"
+			box.add_theme_constant_override("separation", 8)
 			box.add_child(header)
 			box.add_child(Win11ComboBox.new())
 		"RadioButton":
@@ -439,6 +446,7 @@ func _control_sample(name: String) -> Control:
 		"Slider":
 			var header := Label.new()
 			header.text = "Control header"
+			box.add_theme_constant_override("separation", 4)
 			box.add_child(header)
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 12)
@@ -487,7 +495,7 @@ func _tab_view() -> Control:
 
 	_add_tab_button = Button.new()
 	_add_tab_button.theme_type_variation = "AppBarButton"
-	_add_tab_button.custom_minimum_size = Vector2(32, 32)
+	_add_tab_button.custom_minimum_size = Vector2(32, 24)
 	_add_tab_button.tooltip_text = "Add tab"
 	_add_tab_button.set_meta("glyph", "plus")
 	_add_tab_button.pressed.connect(_on_add_tab)

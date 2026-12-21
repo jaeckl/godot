@@ -18,14 +18,16 @@ var _stars: Array[Button] = []
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 4)
+	# RatingControlItemSpacing 8; star font size 32.
+	add_theme_constant_override("separation", 8)
 	_caption = Label.new()
 	_caption.text = "Rating"
 	add_child(_caption)
 	for i in max_rating:
 		var star := Button.new()
 		star.theme_type_variation = "SubtleButton"
-		star.custom_minimum_size = Vector2(28, 28)
+		star.custom_minimum_size = Vector2(32, 32)
+		star.add_theme_font_size_override("font_size", 32)
 		star.focus_mode = FOCUS_ALL
 		star.pressed.connect(_on_star.bind(i + 1))
 		add_child(star)

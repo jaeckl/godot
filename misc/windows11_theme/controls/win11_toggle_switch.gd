@@ -15,6 +15,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	# ToggleSwitch track is 40x20; min width 48; row height follows the 32 px control target.
+	custom_minimum_size = Vector2(maxf(custom_minimum_size.x, 48.0), maxf(custom_minimum_size.y, 32.0))
 	_refresh_text()
 	toggled.connect(func(_on: bool) -> void: _refresh_text())
 

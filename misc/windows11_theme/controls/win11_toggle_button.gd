@@ -12,6 +12,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	custom_minimum_size.y = maxf(custom_minimum_size.y, 32.0)
+	custom_minimum_size.x = maxf(custom_minimum_size.x, 120.0)
 	size_flags_horizontal = SIZE_SHRINK_BEGIN
 	if text.is_empty():
 		text = "ToggleButton"

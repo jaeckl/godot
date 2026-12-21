@@ -8,8 +8,10 @@ class_name Win11DropDownButton
 func _ready() -> void:
 	flat = false
 	custom_minimum_size.y = maxf(custom_minimum_size.y, 32.0)
+	custom_minimum_size.x = maxf(custom_minimum_size.x, 120.0)
 	size_flags_horizontal = SIZE_SHRINK_BEGIN
 	icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_theme_constant_override("h_separation", 8)
 	icon = _chevron()
 	if text.is_empty():
 		text = "DropDownButton"

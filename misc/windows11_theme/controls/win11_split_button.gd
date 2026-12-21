@@ -21,13 +21,14 @@ func _ready() -> void:
 	size_flags_horizontal = SIZE_SHRINK_BEGIN
 	_action = Button.new()
 	_action.text = text
-	_action.custom_minimum_size = Vector2(96, 32)
+	# SplitButtonPrimaryButtonSize 35, secondary column 35.
+	_action.custom_minimum_size = Vector2(120, 32)
 	_action.theme_type_variation = "SplitButtonPrimary"
 	_action.pressed.connect(func() -> void: pressed.emit())
 	add_child(_action)
 
 	_drop = MenuButton.new()
-	_drop.custom_minimum_size = Vector2(32, 32)
+	_drop.custom_minimum_size = Vector2(35, 32)
 	_drop.theme_type_variation = "SplitButtonDrop"
 	_drop.tooltip_text = "More options"
 	_drop.icon = _chevron()
