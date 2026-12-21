@@ -79,6 +79,8 @@ static func tokens(dark: bool) -> Dictionary:
 			"mica_tint": Color("202020"),
 			"acrylic": Color(0.173, 0.173, 0.173, 0.86),
 			"shadow": Color(0, 0, 0, 0.37),
+			"tab_strip": Color("1a1a1a"),
+			"tab_fill": Color("323232"),
 		}
 	return {
 		"text": argb("E4000000"),
@@ -125,6 +127,8 @@ static func tokens(dark: bool) -> Dictionary:
 		"mica_tint": Color("f3f3f3"),
 		"acrylic": Color(0.988, 0.988, 0.988, 0.86),
 		"shadow": Color(0, 0, 0, 0.18),
+		"tab_strip": Color("e5e5e5"),
+		"tab_fill": Color("ffffff"),
 	}
 
 
@@ -156,6 +160,7 @@ static func build(dark: bool) -> Theme:
 	_style_progress(theme, t)
 	_style_scroll_container(theme, focus)
 	_style_item_list(theme, t, regular, focus)
+	_style_separators(theme, t)
 	return theme
 
 
@@ -307,6 +312,23 @@ static func _style_button(theme: Theme, t: Dictionary, regular: Font, focus: Sty
 		theme.set_color("font_disabled_color", "SubtleButton", t.text_disabled)
 		theme.set_font("font", "SubtleButton", regular)
 		theme.set_font_size("font_size", "SubtleButton", 14)
+		theme.set_type_variation("AppBarButton", "Button")
+		var app_n := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+		var app_h := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+		var app_p := _flat(t.subtle_pressed, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+		theme.set_stylebox("normal", "AppBarButton", app_n)
+		theme.set_stylebox("hover", "AppBarButton", app_h)
+		theme.set_stylebox("pressed", "AppBarButton", app_p)
+		theme.set_stylebox("disabled", "AppBarButton", app_n)
+		theme.set_stylebox("focus", "AppBarButton", focus)
+		theme.set_color("font_color", "AppBarButton", t.text)
+		theme.set_color("font_hover_color", "AppBarButton", t.text)
+		theme.set_color("font_pressed_color", "AppBarButton", t.text_secondary)
+		theme.set_color("font_disabled_color", "AppBarButton", t.text_disabled)
+		theme.set_font("font", "AppBarButton", regular)
+		theme.set_font_size("font_size", "AppBarButton", 14)
+		theme.set_constant("h_separation", "AppBarButton", 8)
+		theme.set_constant("icon_max_width", "AppBarButton", 16)
 
 
 static func _style_line_edit(theme: Theme, t: Dictionary, regular: Font, _focus_unused: StyleBoxFlat) -> void:
@@ -420,19 +442,22 @@ static func _style_scrollbar(theme: Theme, t: Dictionary, focus: StyleBoxFlat) -
 
 
 static func _style_tabs(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
-	var selected := _flat(t.layer, 4, Color(0, 0, 0, 0), 0, 10, 6, 10, 6)
-	selected.border_width_bottom = 2
-	selected.border_color = t.accent_fill
-	selected.set_border_width_all(0)
-	selected.border_width_bottom = 2
-	var hovered := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 10, 6, 10, 6)
-	var unselected := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 10, 6, 10, 6)
+	# WinUI TabView: selected tab is a filled rounded header that joins the
+	# content surface. Unselected tabs stay flat on the strip.
+	var selected := _flat(t.tab_fill, 8, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+	selected.corner_radius_bottom_left = 0
+	selected.corner_radius_bottom_right = 0
+	selected.expand_margin_bottom = 4
+	var hovered := _flat(t.subtle_hover, 8, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+	hovered.corner_radius_bottom_left = 0
+	hovered.corner_radius_bottom_right = 0
+	var unselected := _flat(Color(0, 0, 0, 0), 8, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
 	var disabled := unselected.duplicate()
-	var panel := _flat(t.layer, 0, t.card_stroke, 1, 8, 8, 8, 8)
+	var panel := _flat(t.tab_fill, 8, Color(0, 0, 0, 0), 0, 12, 12, 12, 12)
 	panel.corner_radius_top_left = 0
 	panel.corner_radius_top_right = 0
-	panel.corner_radius_bottom_left = 8
-	panel.corner_radius_bottom_right = 8
+	var strip := _flat(t.tab_strip, 0, Color(0, 0, 0, 0), 0, 4, 4, 4, 0)
+	var close := _close_icon(t.text)
 	for type in ["TabContainer", "TabBar"]:
 		theme.set_stylebox("tab_selected", type, selected)
 		theme.set_stylebox("tab_hovered", type, hovered)
@@ -445,9 +470,24 @@ static func _style_tabs(theme: Theme, t: Dictionary, regular: Font, focus: Style
 		theme.set_color("font_hovered_color", type, t.text)
 		theme.set_color("font_unselected_color", type, t.text_secondary)
 		theme.set_color("font_disabled_color", type, t.text_disabled)
-		theme.set_constant("side_margin", type, 8)
+		theme.set_color("icon_selected_color", type, t.text)
+		theme.set_color("icon_hovered_color", type, t.text)
+		theme.set_color("icon_unselected_color", type, t.text_secondary)
+		theme.set_color("icon_disabled_color", type, t.text_disabled)
+		theme.set_constant("tab_separation", type, 4)
+		theme.set_constant("icon_max_width", type, 16)
+	theme.set_constant("side_margin", "TabContainer", 8)
+	theme.set_constant("icon_separation", "TabContainer", 8)
+	theme.set_constant("h_separation", "TabBar", 8)
 	theme.set_stylebox("panel", "TabContainer", panel)
-	theme.set_stylebox("tabbar_background", "TabContainer", StyleBoxEmpty.new())
+	theme.set_stylebox("tabbar_background", "TabContainer", strip)
+	theme.set_icon("close", "TabBar", close)
+	theme.set_stylebox("button_highlight", "TabBar", _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 2, 2, 2, 2))
+	theme.set_stylebox("button_pressed", "TabBar", _flat(t.subtle_pressed, 4, Color(0, 0, 0, 0), 0, 2, 2, 2, 2))
+	theme.set_type_variation("TabViewPanel", "PanelContainer")
+	theme.set_stylebox("panel", "TabViewPanel", panel)
+	theme.set_type_variation("TabStripPanel", "PanelContainer")
+	theme.set_stylebox("panel", "TabStripPanel", strip)
 
 
 static func _style_popup_menu(theme: Theme, t: Dictionary, regular: Font, dark: bool) -> void:
@@ -520,10 +560,11 @@ static func _style_option(theme: Theme, t: Dictionary, regular: Font, focus: Sty
 
 
 static func _style_menubar(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
-	theme.set_stylebox("normal", "MenuBar", StyleBoxEmpty.new())
-	theme.set_stylebox("hover", "MenuBar", _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 4, 8, 4))
-	theme.set_stylebox("pressed", "MenuBar", _flat(t.subtle_pressed, 4, Color(0, 0, 0, 0), 0, 8, 4, 8, 4))
-	theme.set_stylebox("disabled", "MenuBar", StyleBoxEmpty.new())
+	var bar_n := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
+	theme.set_stylebox("normal", "MenuBar", bar_n)
+	theme.set_stylebox("hover", "MenuBar", _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8))
+	theme.set_stylebox("pressed", "MenuBar", _flat(t.subtle_pressed, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8))
+	theme.set_stylebox("disabled", "MenuBar", bar_n)
 	theme.set_stylebox("focus", "MenuBar", focus)
 	theme.set_font("font", "MenuBar", regular)
 	theme.set_font_size("font_size", "MenuBar", 14)
@@ -531,10 +572,11 @@ static func _style_menubar(theme: Theme, t: Dictionary, regular: Font, focus: St
 	theme.set_color("font_hover_color", "MenuBar", t.text)
 	theme.set_color("font_pressed_color", "MenuBar", t.text)
 	theme.set_color("font_disabled_color", "MenuBar", t.text_disabled)
-	theme.set_stylebox("normal", "MenuButton", theme.get_stylebox("normal", "Button"))
-	theme.set_stylebox("hover", "MenuButton", theme.get_stylebox("hover", "Button"))
-	theme.set_stylebox("pressed", "MenuButton", theme.get_stylebox("pressed", "Button"))
-	theme.set_stylebox("disabled", "MenuButton", theme.get_stylebox("disabled", "Button"))
+	theme.set_constant("h_separation", "MenuBar", 4)
+	theme.set_stylebox("normal", "MenuButton", theme.get_stylebox("normal", "AppBarButton"))
+	theme.set_stylebox("hover", "MenuButton", theme.get_stylebox("hover", "AppBarButton"))
+	theme.set_stylebox("pressed", "MenuButton", theme.get_stylebox("pressed", "AppBarButton"))
+	theme.set_stylebox("disabled", "MenuButton", theme.get_stylebox("disabled", "AppBarButton"))
 	theme.set_stylebox("focus", "MenuButton", focus)
 	theme.set_font("font", "MenuButton", regular)
 	theme.set_font_size("font_size", "MenuButton", 14)
@@ -542,6 +584,24 @@ static func _style_menubar(theme: Theme, t: Dictionary, regular: Font, focus: St
 	theme.set_color("font_hover_color", "MenuButton", t.text)
 	theme.set_color("font_pressed_color", "MenuButton", t.text_secondary)
 	theme.set_color("font_disabled_color", "MenuButton", t.text_disabled)
+
+
+static func _style_separators(theme: Theme, t: Dictionary) -> void:
+	var horizontal := StyleBoxLine.new()
+	horizontal.color = t.divider
+	horizontal.thickness = 1
+	horizontal.content_margin_left = 8
+	horizontal.content_margin_right = 8
+	var vertical := StyleBoxLine.new()
+	vertical.color = t.divider
+	vertical.thickness = 1
+	vertical.vertical = true
+	vertical.content_margin_top = 8
+	vertical.content_margin_bottom = 8
+	theme.set_stylebox("separator", "HSeparator", horizontal)
+	theme.set_stylebox("separator", "VSeparator", vertical)
+	theme.set_constant("separation", "HSeparator", 12)
+	theme.set_constant("separation", "VSeparator", 12)
 
 
 static func _style_progress(theme: Theme, t: Dictionary) -> void:
@@ -609,6 +669,14 @@ static func _slider_grabber(t: Dictionary, hover: bool, disabled: bool, dark: bo
 	var inner: Color = t.accent_disabled if disabled else (t.accent_fill_hover if hover else t.accent_fill)
 	_fill_circle(img, 10.0, 10.0, 9.0, outer, t.stroke_secondary)
 	_fill_circle(img, 10.0, 10.0, 6.0 if hover else 5.5, inner, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+
+static func _close_icon(color: Color) -> ImageTexture:
+	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	_stroke_line(img, Vector2(3.0, 3.0), Vector2(9.0, 9.0), color)
+	_stroke_line(img, Vector2(9.0, 3.0), Vector2(3.0, 9.0), color)
 	return ImageTexture.create_from_image(img)
 
 

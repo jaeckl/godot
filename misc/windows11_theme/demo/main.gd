@@ -12,8 +12,14 @@ var _wallpaper: ColorRect
 var _mica: ColorRect
 var _root_theme_host: Control
 var _menu_button: MenuButton
+var _file_menu: MenuButton
 var _capture := false
-var _capture_step := 0
+var _nav_buttons: Array[Button] = []
+var _tab_bar: TabBar
+var _tab_pages: Array[Control] = []
+var _tab_host: Control
+var _tab_count := 0
+var _add_tab_button: Button
 
 
 func _ready() -> void:
@@ -57,10 +63,10 @@ func _build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_top", 36)
-	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_bottom", 36)
+	margin.add_theme_constant_override("margin_left", 40)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_right", 40)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	add_child(margin)
 
 	var window := PanelContainer.new()
@@ -72,7 +78,7 @@ func _build_ui() -> void:
 	window.add_child(shell)
 
 	shell.add_child(_title_bar())
-	shell.add_child(_menu_bar())
+	shell.add_child(_command_bar())
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = SIZE_EXPAND_FILL
@@ -86,8 +92,8 @@ func _title_bar() -> Control:
 	var bar := MarginContainer.new()
 	bar.add_theme_constant_override("margin_left", 16)
 	bar.add_theme_constant_override("margin_right", 12)
-	bar.add_theme_constant_override("margin_top", 10)
-	bar.add_theme_constant_override("margin_bottom", 8)
+	bar.add_theme_constant_override("margin_top", 12)
+	bar.add_theme_constant_override("margin_bottom", 4)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	bar.add_child(row)
@@ -105,61 +111,101 @@ func _title_bar() -> Control:
 	return bar
 
 
-func _menu_bar() -> Control:
+func _command_bar() -> Control:
 	var wrap := MarginContainer.new()
-	wrap.add_theme_constant_override("margin_left", 8)
-	wrap.add_theme_constant_override("margin_right", 8)
-	var bar := MenuBar.new()
-	wrap.add_child(bar)
-	var file := PopupMenu.new()
-	file.name = "File"
-	file.add_item("New", 0)
-	file.add_item("Open", 1)
-	file.add_item("Save", 2)
-	file.add_separator()
-	file.add_item("Exit", 3)
-	bar.add_child(file)
-	bar.set_menu_title(0, "File")
-	var edit := PopupMenu.new()
-	edit.name = "Edit"
-	edit.add_item("Undo")
-	edit.add_item("Cut")
-	edit.add_item("Copy")
-	edit.add_item("Paste")
-	bar.add_child(edit)
-	bar.set_menu_title(1, "Edit")
-	var help := PopupMenu.new()
-	help.name = "Help"
-	help.add_item("About")
-	bar.add_child(help)
-	bar.set_menu_title(2, "Help")
+	wrap.add_theme_constant_override("margin_left", 12)
+	wrap.add_theme_constant_override("margin_right", 12)
+	wrap.add_theme_constant_override("margin_top", 4)
+	wrap.add_theme_constant_override("margin_bottom", 8)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	wrap.add_child(row)
+
+	_file_menu = _app_bar_menu("File", ["New", "Open", "Save", "-", "Exit"])
+	row.add_child(_file_menu)
+	row.add_child(_app_bar_menu("Edit", ["Undo", "Redo", "-", "Cut", "Copy", "Paste"]))
+	row.add_child(_app_bar_menu("View", ["Zoom in", "Zoom out", "Reset zoom"]))
+
+	var sep_wrap := CenterContainer.new()
+	sep_wrap.custom_minimum_size = Vector2(20, 36)
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(1, 18)
+	sep.color = Color(1, 1, 1, 0.18)
+	sep.set_meta("separator", true)
+	sep_wrap.add_child(sep)
+	row.add_child(sep_wrap)
+
+	for kind in ["save", "share", "undo", "redo"]:
+		var icon_btn := Button.new()
+		icon_btn.theme_type_variation = "AppBarButton"
+		icon_btn.custom_minimum_size = Vector2(36, 36)
+		icon_btn.set_meta("glyph", kind)
+		icon_btn.tooltip_text = kind.capitalize()
+		row.add_child(icon_btn)
 	return wrap
+
+
+func _app_bar_menu(title: String, items: Array) -> MenuButton:
+	var button := MenuButton.new()
+	button.text = title
+	button.flat = true
+	button.theme_type_variation = "AppBarButton"
+	var popup := button.get_popup()
+	var id := 0
+	for item in items:
+		if str(item) == "-":
+			popup.add_separator()
+		else:
+			popup.add_item(str(item), id)
+			id += 1
+	return button
 
 
 func _nav() -> Control:
 	var nav := PanelContainer.new()
 	nav.theme_type_variation = "LayerPanel"
-	nav.custom_minimum_size = Vector2(200, 0)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	nav.add_child(box)
+	nav.custom_minimum_size = Vector2(220, 0)
+	nav.size_flags_vertical = SIZE_EXPAND_FILL
 	var pad := MarginContainer.new()
 	pad.add_theme_constant_override("margin_left", 8)
-	pad.add_theme_constant_override("margin_top", 8)
+	pad.add_theme_constant_override("margin_top", 12)
 	pad.add_theme_constant_override("margin_right", 8)
-	pad.add_theme_constant_override("margin_bottom", 8)
+	pad.add_theme_constant_override("margin_bottom", 12)
 	nav.add_child(pad)
-	# Rebuild: put box inside pad.
-	nav.remove_child(box)
+	var box := VBoxContainer.new()
+	box.size_flags_vertical = SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 2)
 	pad.add_child(box)
-	for item in ["Home", "Button", "CheckBox", "TextBox", "Slider", "ComboBox", "TabView", "Menus", "Scroll"]:
-		var b := Button.new()
-		b.text = item
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.theme_type_variation = "SubtleButton"
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		box.add_child(b)
+	_nav_buttons.clear()
+	for item in [
+		["Home", "home"],
+		["Button", "button"],
+		["CheckBox", "checkbox"],
+		["TextBox", "textbox"],
+		["Slider", "slider"],
+		["ComboBox", "combobox"],
+		["TabView", "tabview"],
+		["Menus", "menus"],
+		["Scroll", "scroll"],
+	]:
+		box.add_child(_nav_item(str(item[0]), str(item[1])))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = SIZE_EXPAND_FILL
+	box.add_child(spacer)
+	box.add_child(_nav_item("Settings", "settings"))
 	return nav
+
+
+func _nav_item(label: String, glyph: String) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.theme_type_variation = "SubtleButton"
+	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(0, 36)
+	b.set_meta("glyph", glyph)
+	_nav_buttons.append(b)
+	return b
 
 
 func _content() -> Control:
@@ -172,14 +218,14 @@ func _content() -> Control:
 	layer.add_child(scroll)
 	var pad := MarginContainer.new()
 	pad.size_flags_horizontal = SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_left", 20)
-	pad.add_theme_constant_override("margin_top", 12)
-	pad.add_theme_constant_override("margin_right", 20)
-	pad.add_theme_constant_override("margin_bottom", 20)
+	pad.add_theme_constant_override("margin_left", 36)
+	pad.add_theme_constant_override("margin_top", 28)
+	pad.add_theme_constant_override("margin_right", 36)
+	pad.add_theme_constant_override("margin_bottom", 32)
 	scroll.add_child(pad)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", 16)
 	pad.add_child(col)
 
 	var h := Label.new()
@@ -195,8 +241,8 @@ func _content() -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 16)
 	col.add_child(grid)
 	grid.add_child(_card_buttons())
 	grid.add_child(_card_checks())
@@ -361,19 +407,101 @@ func _card_combo_tabs() -> Control:
 	combo.add_item("Red")
 	combo.add_item("Yellow")
 	box.add_child(combo)
-	var tabs := TabContainer.new()
-	tabs.custom_minimum_size = Vector2(0, 140)
-	box.add_child(tabs)
-	for title in ["Document 0", "Document 1", "Document 2"]:
-		var page := MarginContainer.new()
-		page.name = title
-		page.add_theme_constant_override("margin_left", 8)
-		page.add_theme_constant_override("margin_top", 8)
-		var lab := Label.new()
-		lab.text = "Tab content for %s" % title
-		page.add_child(lab)
-		tabs.add_child(page)
+	box.add_child(_tab_view())
 	return pair[0]
+
+
+func _tab_view() -> Control:
+	var view := VBoxContainer.new()
+	view.size_flags_horizontal = SIZE_EXPAND_FILL
+	view.add_theme_constant_override("separation", -3)
+	view.custom_minimum_size = Vector2(0, 168)
+
+	var strip := PanelContainer.new()
+	strip.theme_type_variation = "TabStripPanel"
+	strip.size_flags_horizontal = SIZE_EXPAND_FILL
+	view.add_child(strip)
+	var strip_row := HBoxContainer.new()
+	strip_row.add_theme_constant_override("separation", 4)
+	strip.add_child(strip_row)
+
+	_tab_bar = TabBar.new()
+	_tab_bar.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	_tab_bar.tab_close_display_policy = TabBar.CLOSE_BUTTON_SHOW_ALWAYS
+	_tab_bar.clip_tabs = false
+	_tab_bar.tab_changed.connect(_on_tab_changed)
+	_tab_bar.tab_close_pressed.connect(_on_tab_close)
+	strip_row.add_child(_tab_bar)
+
+	_add_tab_button = Button.new()
+	_add_tab_button.theme_type_variation = "AppBarButton"
+	_add_tab_button.custom_minimum_size = Vector2(32, 32)
+	_add_tab_button.tooltip_text = "Add tab"
+	_add_tab_button.set_meta("glyph", "plus")
+	_add_tab_button.pressed.connect(_on_add_tab)
+	strip_row.add_child(_add_tab_button)
+	var strip_spacer := Control.new()
+	strip_spacer.size_flags_horizontal = SIZE_EXPAND_FILL
+	strip_row.add_child(strip_spacer)
+
+	var page_panel := PanelContainer.new()
+	page_panel.theme_type_variation = "TabViewPanel"
+	page_panel.size_flags_vertical = SIZE_EXPAND_FILL
+	view.add_child(page_panel)
+	_tab_host = Control.new()
+	_tab_host.size_flags_vertical = SIZE_EXPAND_FILL
+	_tab_host.custom_minimum_size = Vector2(0, 88)
+	page_panel.add_child(_tab_host)
+
+	_tab_pages.clear()
+	_tab_count = 0
+	for i in 3:
+		_append_tab()
+	_tab_bar.current_tab = 1
+	_show_tab(1)
+	return view
+
+
+func _append_tab() -> void:
+	var title := "Document %d" % _tab_count
+	_tab_count += 1
+	_tab_bar.add_tab(title)
+	var page := MarginContainer.new()
+	page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	page.visible = false
+	var lab := Label.new()
+	lab.text = "Tab content for %s" % title
+	page.add_child(lab)
+	_tab_host.add_child(page)
+	_tab_pages.append(page)
+
+
+func _on_tab_changed(index: int) -> void:
+	_show_tab(index)
+
+
+func _show_tab(index: int) -> void:
+	for i in _tab_pages.size():
+		_tab_pages[i].visible = i == index
+
+
+func _on_tab_close(index: int) -> void:
+	if _tab_bar.tab_count <= 1:
+		return
+	_tab_bar.remove_tab(index)
+	var page := _tab_pages[index]
+	_tab_pages.remove_at(index)
+	page.queue_free()
+	var next := mini(index, _tab_pages.size() - 1)
+	_tab_bar.current_tab = next
+	_show_tab(next)
+
+
+func _on_add_tab() -> void:
+	_append_tab()
+	_apply_tab_icons()
+	_tab_bar.current_tab = _tab_bar.tab_count - 1
+	_show_tab(_tab_bar.current_tab)
 
 
 func _card_scroll_tip() -> Control:
@@ -424,6 +552,33 @@ func _apply_theme(dark: bool) -> void:
 	var mica_mat := _mica.material as ShaderMaterial
 	mica_mat.set_shader_parameter("tint_color", tokens.mica_tint)
 	mica_mat.set_shader_parameter("tint_opacity", 0.62 if dark else 0.38)
+	_refresh_icons(tokens.text)
+	for node in find_children("*", "ColorRect", true, false):
+		var rect := node as ColorRect
+		if rect and rect.has_meta("separator"):
+			rect.color = tokens.stroke_secondary
+
+
+func _refresh_icons(color: Color) -> void:
+	for button in _nav_buttons:
+		if is_instance_valid(button):
+			button.icon = _glyph(str(button.get_meta("glyph")), color)
+	_apply_tab_icons()
+	if _add_tab_button:
+		_add_tab_button.icon = _glyph("plus", color)
+	for node in find_children("*", "Button", true, false):
+		var button := node as Button
+		if button and button.has_meta("glyph") and not _nav_buttons.has(button) and button != _add_tab_button:
+			button.icon = _glyph(str(button.get_meta("glyph")), color)
+
+
+func _apply_tab_icons() -> void:
+	if _tab_bar == null:
+		return
+	var tokens := Windows11Theme.tokens(_dark)
+	var icon := _glyph("document", tokens.text)
+	for i in _tab_bar.tab_count:
+		_tab_bar.set_tab_icon(i, icon)
 
 
 func _on_toggle_theme() -> void:
@@ -431,8 +586,8 @@ func _on_toggle_theme() -> void:
 
 
 func _open_menu_for_capture() -> void:
-	if _menu_button:
-		_menu_button.show_popup()
+	if _file_menu:
+		_file_menu.show_popup()
 
 
 func _save_shot(tag: String) -> void:
@@ -444,3 +599,131 @@ func _save_shot(tag: String) -> void:
 	var path := "/tmp/win11-theme-%s.png" % tag
 	image.save_png(path)
 	print("Wrote ", path)
+
+
+func _glyph(kind: String, color: Color) -> ImageTexture:
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	match kind:
+		"home":
+			_line(img, Vector2(2, 8), Vector2(8, 2), color)
+			_line(img, Vector2(8, 2), Vector2(14, 8), color)
+			_line(img, Vector2(4, 7), Vector2(4, 14), color)
+			_line(img, Vector2(12, 7), Vector2(12, 14), color)
+			_line(img, Vector2(4, 14), Vector2(12, 14), color)
+			_line(img, Vector2(7, 14), Vector2(7, 10), color)
+			_line(img, Vector2(9, 14), Vector2(9, 10), color)
+			_line(img, Vector2(7, 10), Vector2(9, 10), color)
+		"button":
+			_rect(img, 2, 5, 12, 7, color)
+		"checkbox":
+			_rect(img, 2, 2, 12, 12, color)
+			_line(img, Vector2(4, 8), Vector2(7, 11), color)
+			_line(img, Vector2(7, 11), Vector2(12, 5), color)
+		"textbox":
+			_rect(img, 1, 4, 14, 8, color)
+			_line(img, Vector2(4, 8), Vector2(4, 8), color)
+		"slider":
+			_line(img, Vector2(2, 8), Vector2(14, 8), color)
+			_dot(img, 10, 8, color)
+			_dot(img, 10, 8, color)
+		"combobox":
+			_rect(img, 1, 3, 14, 10, color)
+			_line(img, Vector2(10, 7), Vector2(12, 9), color)
+			_line(img, Vector2(12, 9), Vector2(14, 7), color)
+		"tabview":
+			_rect(img, 1, 5, 14, 9, color)
+			_rect(img, 2, 2, 7, 4, color)
+		"menus":
+			_line(img, Vector2(3, 4), Vector2(13, 4), color)
+			_line(img, Vector2(3, 8), Vector2(13, 8), color)
+			_line(img, Vector2(3, 12), Vector2(13, 12), color)
+		"scroll":
+			_rect(img, 3, 1, 10, 14, color)
+			_line(img, Vector2(11, 4), Vector2(11, 12), color)
+		"settings":
+			_dot(img, 8, 8, color)
+			_rect(img, 6, 6, 5, 5, color)
+			_line(img, Vector2(8, 1), Vector2(8, 4), color)
+			_line(img, Vector2(8, 12), Vector2(8, 15), color)
+			_line(img, Vector2(1, 8), Vector2(4, 8), color)
+			_line(img, Vector2(12, 8), Vector2(15, 8), color)
+			_line(img, Vector2(3, 3), Vector2(5, 5), color)
+			_line(img, Vector2(11, 11), Vector2(13, 13), color)
+			_line(img, Vector2(13, 3), Vector2(11, 5), color)
+			_line(img, Vector2(5, 11), Vector2(3, 13), color)
+		"document":
+			_line(img, Vector2(4, 2), Vector2(10, 2), color)
+			_line(img, Vector2(4, 2), Vector2(4, 14), color)
+			_line(img, Vector2(4, 14), Vector2(12, 14), color)
+			_line(img, Vector2(12, 6), Vector2(12, 14), color)
+			_line(img, Vector2(10, 2), Vector2(12, 6), color)
+			_line(img, Vector2(10, 2), Vector2(10, 6), color)
+			_line(img, Vector2(10, 6), Vector2(12, 6), color)
+		"plus":
+			_line(img, Vector2(8, 3), Vector2(8, 13), color)
+			_line(img, Vector2(3, 8), Vector2(13, 8), color)
+		"save":
+			_rect(img, 2, 2, 12, 12, color)
+			_rect(img, 5, 2, 6, 4, color)
+			_rect(img, 4, 9, 8, 5, color)
+		"share":
+			_dot(img, 4, 8, color)
+			_dot(img, 12, 4, color)
+			_dot(img, 12, 12, color)
+			_line(img, Vector2(5, 7), Vector2(11, 5), color)
+			_line(img, Vector2(5, 9), Vector2(11, 11), color)
+		"undo":
+			_line(img, Vector2(4, 6), Vector2(8, 3), color)
+			_line(img, Vector2(4, 6), Vector2(8, 9), color)
+			_line(img, Vector2(4, 6), Vector2(11, 6), color)
+			_line(img, Vector2(11, 6), Vector2(13, 9), color)
+			_line(img, Vector2(13, 9), Vector2(11, 12), color)
+		"redo":
+			_line(img, Vector2(12, 6), Vector2(8, 3), color)
+			_line(img, Vector2(12, 6), Vector2(8, 9), color)
+			_line(img, Vector2(12, 6), Vector2(5, 6), color)
+			_line(img, Vector2(5, 6), Vector2(3, 9), color)
+			_line(img, Vector2(3, 9), Vector2(5, 12), color)
+	return ImageTexture.create_from_image(img)
+
+
+func _line(img: Image, a: Vector2, b: Vector2, color: Color) -> void:
+	var steps := int(ceil(a.distance_to(b) * 2.0))
+	for i in steps + 1:
+		var p := a.lerp(b, float(i) / float(maxi(steps, 1)))
+		for oy in range(-1, 2):
+			for ox in range(-1, 2):
+				if abs(ox) + abs(oy) > 1:
+					continue
+				var x := int(round(p.x)) + ox
+				var y := int(round(p.y)) + oy
+				if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+					img.set_pixel(x, y, color)
+
+
+func _rect(img: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
+	for px in range(x, x + w):
+		if px >= 0 and px < img.get_width():
+			if y >= 0 and y < img.get_height():
+				img.set_pixel(px, y, color)
+			var by := y + h - 1
+			if by >= 0 and by < img.get_height():
+				img.set_pixel(px, by, color)
+	for py in range(y, y + h):
+		if py >= 0 and py < img.get_height():
+			if x >= 0 and x < img.get_width():
+				img.set_pixel(x, py, color)
+			var rx := x + w - 1
+			if rx >= 0 and rx < img.get_width():
+				img.set_pixel(rx, py, color)
+
+
+func _dot(img: Image, cx: int, cy: int, color: Color) -> void:
+	for oy in range(-1, 2):
+		for ox in range(-1, 2):
+			var x := cx + ox
+			var y := cy + oy
+			if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+				if Vector2(ox, oy).length() <= 1.2:
+					img.set_pixel(x, y, color)
