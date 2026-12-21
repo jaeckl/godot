@@ -1,0 +1,29 @@
+@tool
+extends Button
+class_name Win11Button
+
+## WinUI Button. Standard, accent, or subtle.
+
+
+enum Kind { STANDARD, ACCENT, SUBTLE }
+
+@export var kind: Kind = Kind.STANDARD:
+	set(value):
+		kind = value
+		_apply_kind()
+
+
+func _ready() -> void:
+	custom_minimum_size.y = maxf(custom_minimum_size.y, 32.0)
+	size_flags_horizontal = SIZE_SHRINK_BEGIN
+	_apply_kind()
+
+
+func _apply_kind() -> void:
+	match kind:
+		Kind.ACCENT:
+			theme_type_variation = "AccentButton"
+		Kind.SUBTLE:
+			theme_type_variation = "SubtleButton"
+		_:
+			theme_type_variation = ""

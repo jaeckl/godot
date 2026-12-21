@@ -160,6 +160,9 @@ static func build(dark: bool) -> Theme:
 	_style_progress(theme, t)
 	_style_scroll_container(theme, focus)
 	_style_item_list(theme, t, regular, focus)
+	_style_tree(theme, t, regular, focus)
+	_style_link(theme, t, regular, focus)
+	_style_toggle_controls(theme, t, regular, focus, empty, dark)
 	_style_separators(theme, t)
 	return theme
 
@@ -312,6 +315,39 @@ static func _style_button(theme: Theme, t: Dictionary, regular: Font, focus: Sty
 		theme.set_color("font_disabled_color", "SubtleButton", t.text_disabled)
 		theme.set_font("font", "SubtleButton", regular)
 		theme.set_font_size("font_size", "SubtleButton", 14)
+		theme.set_type_variation("ToggleButton", "Button")
+		var tog_n := _elevation_button(t.fill, t, false, false)
+		var tog_h := _elevation_button(t.fill_hover, t, false, false)
+		var tog_p := _flat(t.accent_fill, 4, t.stroke_on_accent, 1, 11, 5, 11, 6)
+		theme.set_stylebox("normal", "ToggleButton", tog_n)
+		theme.set_stylebox("hover", "ToggleButton", tog_h)
+		theme.set_stylebox("pressed", "ToggleButton", tog_p)
+		theme.set_stylebox("hover_pressed", "ToggleButton", tog_p)
+		theme.set_stylebox("disabled", "ToggleButton", _elevation_button(t.fill_disabled, t, false, true))
+		theme.set_stylebox("focus", "ToggleButton", focus)
+		theme.set_font("font", "ToggleButton", regular)
+		theme.set_font_size("font_size", "ToggleButton", 14)
+		theme.set_color("font_color", "ToggleButton", t.text)
+		theme.set_color("font_hover_color", "ToggleButton", t.text)
+		theme.set_color("font_pressed_color", "ToggleButton", t.text_on_accent)
+		theme.set_color("font_hover_pressed_color", "ToggleButton", t.text_on_accent)
+		theme.set_color("font_disabled_color", "ToggleButton", t.text_disabled)
+		var split_p := _elevation_button(t.fill, t, false, false)
+		split_p.corner_radius_top_right = 0
+		split_p.corner_radius_bottom_right = 0
+		var split_d := _elevation_button(t.fill, t, false, false)
+		split_d.corner_radius_top_left = 0
+		split_d.corner_radius_bottom_left = 0
+		theme.set_type_variation("SplitButtonPrimary", "Button")
+		theme.set_stylebox("normal", "SplitButtonPrimary", split_p)
+		theme.set_stylebox("hover", "SplitButtonPrimary", tog_h)
+		theme.set_stylebox("pressed", "SplitButtonPrimary", _elevation_button(t.fill_pressed, t, true, false))
+		theme.set_stylebox("focus", "SplitButtonPrimary", focus)
+		theme.set_type_variation("SplitButtonDrop", "MenuButton")
+		theme.set_stylebox("normal", "SplitButtonDrop", split_d)
+		theme.set_stylebox("hover", "SplitButtonDrop", tog_h)
+		theme.set_stylebox("pressed", "SplitButtonDrop", _elevation_button(t.fill_pressed, t, true, false))
+		theme.set_stylebox("focus", "SplitButtonDrop", focus)
 		theme.set_type_variation("AppBarButton", "Button")
 		var app_n := _flat(Color(0, 0, 0, 0), 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
 		var app_h := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 12, 8, 12, 8)
@@ -615,6 +651,91 @@ static func _style_scroll_container(theme: Theme, focus: StyleBoxFlat) -> void:
 	theme.set_stylebox("focus", "ScrollContainer", focus)
 
 
+static func _style_tree(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
+	var selected := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 6, 8, 6)
+	selected.border_width_left = 3
+	selected.border_color = t.accent_fill
+	var hovered := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 6, 8, 6)
+	theme.set_stylebox("panel", "Tree", StyleBoxEmpty.new())
+	theme.set_stylebox("focus", "Tree", focus)
+	theme.set_stylebox("selected", "Tree", selected)
+	theme.set_stylebox("selected_focus", "Tree", selected)
+	theme.set_stylebox("hovered", "Tree", hovered)
+	theme.set_stylebox("hovered_selected", "Tree", selected)
+	theme.set_stylebox("hovered_selected_focus", "Tree", selected)
+	theme.set_stylebox("cursor", "Tree", StyleBoxEmpty.new())
+	theme.set_stylebox("cursor_unfocused", "Tree", StyleBoxEmpty.new())
+	theme.set_font("font", "Tree", regular)
+	theme.set_font_size("font_size", "Tree", 14)
+	theme.set_color("font_color", "Tree", t.text)
+	theme.set_color("font_hovered_color", "Tree", t.text)
+	theme.set_color("font_selected_color", "Tree", t.text)
+	theme.set_color("font_hovered_selected_color", "Tree", t.text)
+	theme.set_color("guide_color", "Tree", Color(0, 0, 0, 0))
+	theme.set_color("relationship_line_color", "Tree", Color(0, 0, 0, 0))
+	theme.set_constant("draw_guides", "Tree", 0)
+	theme.set_constant("draw_relationship_lines", "Tree", 0)
+	theme.set_constant("v_separation", "Tree", 2)
+	theme.set_constant("h_separation", "Tree", 8)
+	theme.set_constant("item_margin", "Tree", 12)
+	theme.set_constant("icon_max_width", "Tree", 16)
+	theme.set_icon("arrow", "Tree", _chevron_icon(t.text_secondary, false, true))
+	theme.set_icon("arrow_collapsed", "Tree", _chevron_icon(t.text_secondary, false, false))
+	theme.set_icon("arrow_collapsed_mirrored", "Tree", _chevron_icon(t.text_secondary, true, false))
+
+
+static func _style_link(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
+	theme.set_type_variation("HyperlinkButton", "LinkButton")
+	theme.set_font("font", "HyperlinkButton", regular)
+	theme.set_font_size("font_size", "HyperlinkButton", 14)
+	theme.set_color("font_color", "HyperlinkButton", t.accent_text)
+	theme.set_color("font_hover_color", "HyperlinkButton", t.accent_fill)
+	theme.set_color("font_pressed_color", "HyperlinkButton", t.accent_text)
+	theme.set_color("font_focus_color", "HyperlinkButton", t.accent_text)
+	theme.set_color("font_disabled_color", "HyperlinkButton", t.text_disabled)
+	theme.set_stylebox("focus", "HyperlinkButton", focus)
+	theme.set_constant("underline_spacing", "HyperlinkButton", 2)
+	theme.set_font("font", "LinkButton", regular)
+	theme.set_font_size("font_size", "LinkButton", 14)
+	theme.set_color("font_color", "LinkButton", t.accent_text)
+	theme.set_color("font_hover_color", "LinkButton", t.accent_fill)
+	theme.set_stylebox("focus", "LinkButton", focus)
+
+
+static func _style_toggle_controls(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat, empty: StyleBox, dark: bool) -> void:
+	theme.set_stylebox("normal", "CheckButton", empty)
+	theme.set_stylebox("pressed", "CheckButton", empty)
+	theme.set_stylebox("hover", "CheckButton", empty)
+	theme.set_stylebox("hover_pressed", "CheckButton", empty)
+	theme.set_stylebox("disabled", "CheckButton", empty)
+	theme.set_stylebox("focus", "CheckButton", focus)
+	theme.set_font("font", "CheckButton", regular)
+	theme.set_font_size("font_size", "CheckButton", 14)
+	theme.set_color("font_color", "CheckButton", t.text)
+	theme.set_color("font_hover_color", "CheckButton", t.text)
+	theme.set_color("font_pressed_color", "CheckButton", t.text)
+	theme.set_color("font_disabled_color", "CheckButton", t.text_disabled)
+	theme.set_constant("h_separation", "CheckButton", 8)
+	theme.set_icon("checked", "CheckButton", _switch_icon(t, true, false, dark))
+	theme.set_icon("checked_disabled", "CheckButton", _switch_icon(t, true, true, dark))
+	theme.set_icon("unchecked", "CheckButton", _switch_icon(t, false, false, dark))
+	theme.set_icon("unchecked_disabled", "CheckButton", _switch_icon(t, false, true, dark))
+	theme.set_type_variation("ToggleSwitch", "CheckButton")
+	theme.set_stylebox("normal", "ToggleSwitch", empty)
+	theme.set_stylebox("pressed", "ToggleSwitch", empty)
+	theme.set_stylebox("hover", "ToggleSwitch", empty)
+	theme.set_stylebox("hover_pressed", "ToggleSwitch", empty)
+	theme.set_stylebox("disabled", "ToggleSwitch", empty)
+	theme.set_stylebox("focus", "ToggleSwitch", focus)
+	theme.set_font("font", "ToggleSwitch", regular)
+	theme.set_font_size("font_size", "ToggleSwitch", 14)
+	theme.set_color("font_color", "ToggleSwitch", t.text)
+	theme.set_icon("checked", "ToggleSwitch", _switch_icon(t, true, false, dark))
+	theme.set_icon("checked_disabled", "ToggleSwitch", _switch_icon(t, true, true, dark))
+	theme.set_icon("unchecked", "ToggleSwitch", _switch_icon(t, false, false, dark))
+	theme.set_icon("unchecked_disabled", "ToggleSwitch", _switch_icon(t, false, true, dark))
+
+
 static func _style_item_list(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
 	theme.set_stylebox("panel", "ItemList", _flat(t.fill, 4, t.stroke, 1, 4, 4, 4, 4))
 	theme.set_stylebox("focus", "ItemList", focus)
@@ -669,6 +790,23 @@ static func _slider_grabber(t: Dictionary, hover: bool, disabled: bool, dark: bo
 	var inner: Color = t.accent_disabled if disabled else (t.accent_fill_hover if hover else t.accent_fill)
 	_fill_circle(img, 10.0, 10.0, 9.0, outer, t.stroke_secondary)
 	_fill_circle(img, 10.0, 10.0, 6.0 if hover else 5.5, inner, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+
+static func _switch_icon(t: Dictionary, checked: bool, disabled: bool, _dark: bool) -> ImageTexture:
+	var img := Image.create(40, 20, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var track: Color
+	var knob: Color
+	if checked:
+		track = t.accent_disabled if disabled else t.accent_fill
+		knob = t.text_on_accent_disabled if disabled else t.text_on_accent
+	else:
+		track = t.fill_disabled if disabled else t.alt_fill
+		knob = t.text_disabled if disabled else t.text_secondary
+	_fill_round_rect(img, 1, 1, 38, 18, 9, track, t.stroke_strong if not checked else track)
+	var cx := 30.0 if checked else 10.0
+	_fill_circle(img, cx, 10.0, 6.0, knob, Color(0, 0, 0, 0))
 	return ImageTexture.create_from_image(img)
 
 

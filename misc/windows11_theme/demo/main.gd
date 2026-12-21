@@ -1,25 +1,43 @@
 extends Control
 
-## Demo laid out like WinUI 3 Gallery control pages:
-## Button, CheckBox, TextBox, Slider, ComboBox, TabView, MenuBar,
-## ScrollViewer, ToolTip. Theme toggle matches Gallery settings.
+## WinUI 3 Gallery-like demo. Side navigation is a Tree.
+## Basic Input pages host the custom Win11 control nodes.
 
 const LIGHT_THEME := "res://theme/windows11_light.tres"
 const DARK_THEME := "res://theme/windows11_dark.tres"
 
+const BASIC_INPUT := [
+	"Button",
+	"DropDownButton",
+	"HyperlinkButton",
+	"ToggleButton",
+	"SplitButton",
+	"ToggleSplitButton",
+	"CheckBox",
+	"ComboBox",
+	"RadioButton",
+	"RatingControl",
+	"Slider",
+	"ToggleSwitch",
+]
+
 var _dark := false
 var _wallpaper: ColorRect
 var _mica: ColorRect
-var _root_theme_host: Control
-var _menu_button: MenuButton
 var _file_menu: MenuButton
 var _capture := false
-var _nav_buttons: Array[Button] = []
+var _tree: Tree
+var _basic_tree: Tree
+var _page_host: VBoxContainer
+var _settings_button: Button
 var _tab_bar: TabBar
 var _tab_pages: Array[Control] = []
 var _tab_host: Control
 var _tab_count := 0
 var _add_tab_button: Button
+var _tree_items: Dictionary = {}
+var _tree_glyphs: Dictionary = {}
+var _showing_page := false
 
 
 func _ready() -> void:
@@ -27,6 +45,7 @@ func _ready() -> void:
 	_capture = OS.get_cmdline_user_args().has("--capture")
 	_build_ui()
 	_apply_theme(false)
+	_show_page("All Controls" if _capture else "Button")
 	if _capture:
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -162,56 +181,83 @@ func _app_bar_menu(title: String, items: Array) -> MenuButton:
 
 
 func _nav() -> Control:
-	var nav := PanelContainer.new()
-	nav.theme_type_variation = "LayerPanel"
-	nav.custom_minimum_size = Vector2(220, 0)
+	var nav := MarginContainer.new()
+	nav.custom_minimum_size = Vector2(260, 0)
 	nav.size_flags_vertical = SIZE_EXPAND_FILL
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 8)
-	pad.add_theme_constant_override("margin_top", 12)
-	pad.add_theme_constant_override("margin_right", 8)
-	pad.add_theme_constant_override("margin_bottom", 12)
-	nav.add_child(pad)
+	nav.add_theme_constant_override("margin_left", 8)
+	nav.add_theme_constant_override("margin_top", 8)
+	nav.add_theme_constant_override("margin_right", 8)
+	nav.add_theme_constant_override("margin_bottom", 12)
 	var box := VBoxContainer.new()
 	box.size_flags_vertical = SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 2)
-	pad.add_child(box)
-	_nav_buttons.clear()
-	for item in [
-		["Home", "home"],
-		["Button", "button"],
-		["CheckBox", "checkbox"],
-		["TextBox", "textbox"],
-		["Slider", "slider"],
-		["ComboBox", "combobox"],
-		["TabView", "tabview"],
-		["Menus", "menus"],
-		["Scroll", "scroll"],
-	]:
-		box.add_child(_nav_item(str(item[0]), str(item[1])))
-	var spacer := Control.new()
-	spacer.size_flags_vertical = SIZE_EXPAND_FILL
-	box.add_child(spacer)
-	box.add_child(_nav_item("Settings", "settings"))
+	box.add_theme_constant_override("separation", 8)
+	nav.add_child(box)
+
+	_tree = Tree.new()
+	_tree.custom_minimum_size = Vector2(0, 72)
+	_tree.hide_root = true
+	_tree.select_mode = Tree.SELECT_ROW
+	_tree.item_selected.connect(_on_tree_selected.bind(_tree))
+	box.add_child(_tree)
+
+	var root := _tree.create_item()
+	_add_tree_item(_tree, root, "Home", "home", "Home")
+	_add_tree_item(_tree, root, "All Controls", "menus", "All Controls")
+
+	var sep := HSeparator.new()
+	box.add_child(sep)
+
+	_basic_tree = Tree.new()
+	_basic_tree.size_flags_vertical = SIZE_EXPAND_FILL
+	_basic_tree.hide_root = true
+	_basic_tree.select_mode = Tree.SELECT_ROW
+	_basic_tree.item_selected.connect(_on_tree_selected.bind(_basic_tree))
+	box.add_child(_basic_tree)
+	var basic_root := _basic_tree.create_item()
+	var basic := _add_tree_item(_basic_tree, basic_root, "Basic Input", "button", "Basic Input")
+	basic.collapsed = false
+	for name in BASIC_INPUT:
+		_add_tree_item(_basic_tree, basic, name, _glyph_for(name), name)
+
+	_settings_button = Button.new()
+	_settings_button.text = "Settings"
+	_settings_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_settings_button.theme_type_variation = "SubtleButton"
+	_settings_button.size_flags_horizontal = SIZE_EXPAND_FILL
+	_settings_button.custom_minimum_size = Vector2(0, 36)
+	_settings_button.set_meta("glyph", "settings")
+	_settings_button.pressed.connect(func() -> void: _show_page("Settings"))
+	box.add_child(_settings_button)
 	return nav
 
 
-func _nav_item(label: String, glyph: String) -> Button:
-	var b := Button.new()
-	b.text = label
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.theme_type_variation = "SubtleButton"
-	b.size_flags_horizontal = SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 36)
-	b.set_meta("glyph", glyph)
-	_nav_buttons.append(b)
-	return b
+func _glyph_for(name: String) -> String:
+	match name:
+		"CheckBox", "RadioButton":
+			return "checkbox"
+		"ComboBox", "DropDownButton", "SplitButton", "ToggleSplitButton":
+			return "combobox"
+		"Slider", "RatingControl":
+			return "slider"
+		"ToggleSwitch", "ToggleButton":
+			return "checkbox"
+		_:
+			return "button"
+
+
+func _add_tree_item(tree: Tree, parent: TreeItem, label: String, glyph: String, page: String) -> TreeItem:
+	var item := tree.create_item(parent)
+	item.set_text(0, label)
+	item.set_metadata(0, page)
+	_tree_glyphs[item] = glyph
+	_tree_items[page] = item
+	return item
 
 
 func _content() -> Control:
-	var layer := PanelContainer.new()
-	layer.theme_type_variation = "LayerPanel"
+	var layer := MarginContainer.new()
 	layer.size_flags_horizontal = SIZE_EXPAND_FILL
+	layer.size_flags_vertical = SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -223,41 +269,84 @@ func _content() -> Control:
 	pad.add_theme_constant_override("margin_right", 36)
 	pad.add_theme_constant_override("margin_bottom", 32)
 	scroll.add_child(pad)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 16)
-	pad.add_child(col)
-
-	var h := Label.new()
-	h.text = "Basic input"
-	h.theme_type_variation = "SubtitleLabel"
-	col.add_child(h)
-	var cap := Label.new()
-	cap.text = "Samples follow WinUI 3 Gallery pages for Button, CheckBox, TextBox, Slider, ComboBox, TabView, MenuBar, ScrollViewer, and ToolTip."
-	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cap.theme_type_variation = "CaptionLabel"
-	col.add_child(cap)
-
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.size_flags_horizontal = SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 16)
-	col.add_child(grid)
-	grid.add_child(_card_buttons())
-	grid.add_child(_card_checks())
-	grid.add_child(_card_text())
-	grid.add_child(_card_slider())
-	grid.add_child(_card_combo_tabs())
-	grid.add_child(_card_scroll_tip())
+	_page_host = VBoxContainer.new()
+	_page_host.size_flags_horizontal = SIZE_EXPAND_FILL
+	_page_host.add_theme_constant_override("separation", 16)
+	pad.add_child(_page_host)
 	return layer
 
 
-func _card(title: String) -> Array:
+func _on_tree_selected(tree: Tree) -> void:
+	var item := tree.get_selected()
+	if item == null:
+		return
+	var page := str(item.get_metadata(0))
+	if page.is_empty():
+		return
+	if tree == _tree and _basic_tree:
+		_basic_tree.deselect_all()
+	elif tree == _basic_tree and _tree:
+		_tree.deselect_all()
+	_show_page(page)
+
+
+func _show_page(page: String) -> void:
+	if _showing_page:
+		return
+	_showing_page = true
+	for child in _page_host.get_children():
+		child.queue_free()
+	_page_host.add_child(_page_header(page))
+	match page:
+		"Home":
+			_page_host.add_child(_caption("WinUI 3 Gallery-style home. Open All Controls or Basic Input."))
+		"All Controls", "Basic Input":
+			_page_host.add_child(_caption("Basic Input controls implemented as Win11 Control nodes."))
+			var grid := GridContainer.new()
+			grid.columns = 2
+			grid.size_flags_horizontal = SIZE_EXPAND_FILL
+			grid.add_theme_constant_override("h_separation", 16)
+			grid.add_theme_constant_override("v_separation", 16)
+			_page_host.add_child(grid)
+			for name in BASIC_INPUT:
+				grid.add_child(_sample_card(name, _control_sample(name)))
+		"Settings":
+			_page_host.add_child(_caption("Use Toggle theme in the title bar to switch light and dark."))
+		_:
+			_page_host.add_child(_sample_card(page, _control_sample(page)))
+			if page == "ComboBox":
+				_page_host.add_child(_sample_card("TabView", _tab_view()))
+	if _tree_items.has(page):
+		var item := _tree_items[page] as TreeItem
+		if not item.is_selected(0):
+			item.select(0)
+	_refresh_icons(Windows11Theme.tokens(_dark).text)
+	_showing_page = false
+
+
+func _page_header(page: String) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	var h := Label.new()
+	h.text = page
+	h.theme_type_variation = "SubtitleLabel"
+	col.add_child(h)
+	col.add_child(_caption("Samples follow the WinUI 3 Gallery %s page." % page))
+	return col
+
+
+func _caption(text: String) -> Label:
+	var cap := Label.new()
+	cap.text = text
+	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cap.theme_type_variation = "CaptionLabel"
+	return cap
+
+
+func _sample_card(title: String, body: Control) -> Control:
 	var card := PanelContainer.new()
 	card.theme_type_variation = "CardPanel"
 	card.size_flags_horizontal = SIZE_EXPAND_FILL
-	card.size_flags_vertical = SIZE_EXPAND_FILL
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	card.add_child(box)
@@ -265,150 +354,113 @@ func _card(title: String) -> Array:
 	lab.text = title
 	lab.theme_type_variation = "BodyStrongLabel"
 	box.add_child(lab)
-	return [card, box]
+	box.add_child(body)
+	return card
 
 
-func _card_buttons() -> Control:
-	var pair := _card("Button")
-	var box: VBoxContainer = pair[1]
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	box.add_child(row)
-	var standard := Button.new()
-	standard.text = "Standard XAML button"
-	standard.custom_minimum_size = Vector2(120, 32)
-	standard.tooltip_text = "Simple ToolTip"
-	row.add_child(standard)
-	var accent := Button.new()
-	accent.text = "Accent style button"
-	accent.theme_type_variation = "AccentButton"
-	accent.custom_minimum_size = Vector2(120, 32)
-	row.add_child(accent)
-	var subtle := Button.new()
-	subtle.text = "Subtle style button"
-	subtle.theme_type_variation = "SubtleButton"
-	row.add_child(subtle)
-	var disabled := Button.new()
-	disabled.text = "Disabled button"
-	disabled.disabled = true
-	row.add_child(disabled)
-	var disable := CheckBox.new()
-	disable.text = "Disable button"
-	disable.toggled.connect(func(on: bool) -> void: standard.disabled = on)
-	box.add_child(disable)
-	_menu_button = MenuButton.new()
-	_menu_button.text = "DropDownButton"
-	_menu_button.flat = false
-	var popup := _menu_button.get_popup()
-	popup.add_item("Change color")
-	popup.add_item("Copy")
-	popup.add_separator()
-	popup.add_check_item("Show tips")
-	popup.set_item_checked(3, true)
-	box.add_child(_menu_button)
-	return pair[0]
-
-
-func _card_checks() -> Control:
-	var pair := _card("CheckBox")
-	var box: VBoxContainer = pair[1]
-	var two := CheckBox.new()
-	two.text = "Two-state CheckBox"
-	two.button_pressed = true
-	box.add_child(two)
-	var off := CheckBox.new()
-	off.text = "Unchecked CheckBox"
-	box.add_child(off)
-	var dis := CheckBox.new()
-	dis.text = "Disabled CheckBox"
-	dis.disabled = true
-	dis.button_pressed = true
-	box.add_child(dis)
-	var radios := HBoxContainer.new()
-	radios.add_theme_constant_override("separation", 12)
-	var group := ButtonGroup.new()
-	for label in ["Option A", "Option B"]:
-		var r := CheckBox.new()
-		r.text = label
-		r.button_group = group
-		radios.add_child(r)
-	(radios.get_child(0) as CheckBox).button_pressed = true
-	box.add_child(radios)
-	return pair[0]
-
-
-func _card_text() -> Control:
-	var pair := _card("TextBox")
-	var box: VBoxContainer = pair[1]
-	var header := Label.new()
-	header.text = "Enter your name:"
-	box.add_child(header)
-	var name := LineEdit.new()
-	name.placeholder_text = "Name"
-	name.custom_minimum_size = Vector2(280, 32)
-	box.add_child(name)
-	var simple := LineEdit.new()
-	simple.placeholder_text = "Simple TextBox"
-	simple.custom_minimum_size = Vector2(280, 32)
-	box.add_child(simple)
-	var notes_h := Label.new()
-	notes_h.text = "Notes"
-	box.add_child(notes_h)
-	var notes := TextEdit.new()
-	notes.placeholder_text = "Type your notes here"
-	notes.custom_minimum_size = Vector2(0, 72)
-	box.add_child(notes)
-	return pair[0]
-
-
-func _card_slider() -> Control:
-	var pair := _card("Slider")
-	var box: VBoxContainer = pair[1]
-	var header := Label.new()
-	header.text = "Control header"
-	box.add_child(header)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
-	var slider := HSlider.new()
-	slider.min_value = 0
-	slider.max_value = 100
-	slider.value = 42
-	slider.custom_minimum_size = Vector2(200, 32)
-	slider.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(slider)
-	var out := Label.new()
-	out.text = "42"
-	slider.value_changed.connect(func(v: float) -> void: out.text = str(int(v)))
-	row.add_child(out)
-	var disabled := HSlider.new()
-	disabled.value = 20
-	disabled.editable = false
-	disabled.custom_minimum_size = Vector2(200, 32)
-	box.add_child(disabled)
-	var progress := ProgressBar.new()
-	progress.value = 64
-	progress.show_percentage = false
-	progress.custom_minimum_size = Vector2(0, 6)
-	box.add_child(progress)
-	return pair[0]
-
-
-func _card_combo_tabs() -> Control:
-	var pair := _card("ComboBox and TabView")
-	var box: VBoxContainer = pair[1]
-	var header := Label.new()
-	header.text = "Colors"
-	box.add_child(header)
-	var combo := OptionButton.new()
-	combo.custom_minimum_size = Vector2(200, 32)
-	combo.add_item("Blue")
-	combo.add_item("Green")
-	combo.add_item("Red")
-	combo.add_item("Yellow")
-	box.add_child(combo)
-	box.add_child(_tab_view())
-	return pair[0]
+func _control_sample(name: String) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	match name:
+		"Button":
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			var standard := Win11Button.new()
+			standard.text = "Standard XAML button"
+			row.add_child(standard)
+			var accent := Win11Button.new()
+			accent.text = "Accent style button"
+			accent.kind = Win11Button.Kind.ACCENT
+			row.add_child(accent)
+			var subtle := Win11Button.new()
+			subtle.text = "Subtle style button"
+			subtle.kind = Win11Button.Kind.SUBTLE
+			row.add_child(subtle)
+			var disabled := Win11Button.new()
+			disabled.text = "Disabled button"
+			disabled.disabled = true
+			row.add_child(disabled)
+			box.add_child(row)
+		"DropDownButton":
+			var drop := Win11DropDownButton.new()
+			drop.text = "Email"
+			box.add_child(drop)
+		"HyperlinkButton":
+			var link := Win11HyperlinkButton.new()
+			link.text = "Go to the WinUI 3 Gallery"
+			link.uri = "https://github.com/microsoft/WinUI-Gallery"
+			box.add_child(link)
+		"ToggleButton":
+			var toggle := Win11ToggleButton.new()
+			toggle.text = "ToggleButton"
+			box.add_child(toggle)
+			var on := Win11ToggleButton.new()
+			on.text = "Checked ToggleButton"
+			on.button_pressed = true
+			box.add_child(on)
+		"SplitButton":
+			var split := Win11SplitButton.new()
+			split.text = "Choose color"
+			box.add_child(split)
+		"ToggleSplitButton":
+			var tsplit := Win11ToggleSplitButton.new()
+			tsplit.text = "List"
+			box.add_child(tsplit)
+		"CheckBox":
+			var two := Win11CheckBox.new()
+			two.text = "Two-state CheckBox"
+			two.button_pressed = true
+			box.add_child(two)
+			var off := Win11CheckBox.new()
+			off.text = "Unchecked CheckBox"
+			box.add_child(off)
+			var dis := Win11CheckBox.new()
+			dis.text = "Disabled CheckBox"
+			dis.disabled = true
+			dis.button_pressed = true
+			box.add_child(dis)
+		"ComboBox":
+			var header := Label.new()
+			header.text = "Colors"
+			box.add_child(header)
+			box.add_child(Win11ComboBox.new())
+		"RadioButton":
+			var group := ButtonGroup.new()
+			for label in ["Option 1", "Option 2", "Option 3"]:
+				var radio := Win11RadioButton.new()
+				radio.text = label
+				radio.button_group = group
+				box.add_child(radio)
+			(box.get_child(0) as Win11RadioButton).button_pressed = true
+		"RatingControl":
+			var rating := Win11RatingControl.new()
+			rating.value = 3
+			box.add_child(rating)
+		"Slider":
+			var header := Label.new()
+			header.text = "Control header"
+			box.add_child(header)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			box.add_child(row)
+			var slider := Win11Slider.new()
+			slider.value = 42
+			row.add_child(slider)
+			var out := Label.new()
+			out.text = "42"
+			slider.value_changed.connect(func(v: float) -> void: out.text = str(int(v)))
+			row.add_child(out)
+		"ToggleSwitch":
+			var sw := Win11ToggleSwitch.new()
+			sw.header = "ToggleSwitch"
+			sw.button_pressed = true
+			box.add_child(sw)
+			var off := Win11ToggleSwitch.new()
+			off.header = "Off ToggleSwitch"
+			box.add_child(off)
+		_:
+			box.add_child(_caption("No sample for %s." % name))
+	return box
 
 
 func _tab_view() -> Control:
@@ -504,35 +556,6 @@ func _on_add_tab() -> void:
 	_show_tab(_tab_bar.current_tab)
 
 
-func _card_scroll_tip() -> Control:
-	var pair := _card("ScrollViewer and ToolTip")
-	var box: VBoxContainer = pair[1]
-	var tip := Button.new()
-	tip.text = "Show a simple ToolTip."
-	tip.tooltip_text = "Simple ToolTip"
-	box.add_child(tip)
-	var tip_panel := PanelContainer.new()
-	tip_panel.theme_type_variation = "TooltipPanel"
-	var tip_label := Label.new()
-	tip_label.theme_type_variation = "TooltipLabel"
-	tip_label.text = "Simple ToolTip"
-	tip_panel.add_child(tip_label)
-	box.add_child(tip_panel)
-	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(0, 108)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	box.add_child(sc)
-	var inner := VBoxContainer.new()
-	inner.custom_minimum_size = Vector2(420, 180)
-	sc.add_child(inner)
-	for i in 8:
-		var line := Label.new()
-		line.text = "ScrollViewer content line %d" % (i + 1)
-		inner.add_child(line)
-	return pair[0]
-
-
 func _shader_mat(path: String) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(path)
@@ -560,20 +583,38 @@ func _apply_theme(dark: bool) -> void:
 
 
 func _refresh_icons(color: Color) -> void:
-	for button in _nav_buttons:
-		if is_instance_valid(button):
-			button.icon = _glyph(str(button.get_meta("glyph")), color)
+	_apply_tree_icons(color)
 	_apply_tab_icons()
-	if _add_tab_button:
+	if _add_tab_button and is_instance_valid(_add_tab_button):
 		_add_tab_button.icon = _glyph("plus", color)
+	if _settings_button:
+		_settings_button.icon = _glyph("settings", color)
 	for node in find_children("*", "Button", true, false):
 		var button := node as Button
-		if button and button.has_meta("glyph") and not _nav_buttons.has(button) and button != _add_tab_button:
+		if button and button.has_meta("glyph") and button != _add_tab_button and button != _settings_button:
 			button.icon = _glyph(str(button.get_meta("glyph")), color)
+
+
+func _apply_tree_icons(color: Color) -> void:
+	for tree in [_tree, _basic_tree]:
+		if tree == null:
+			continue
+		var root: TreeItem = tree.get_root()
+		if root:
+			_walk_tree_icons(root, color)
+
+
+func _walk_tree_icons(item: TreeItem, color: Color) -> void:
+	if _tree_glyphs.has(item):
+		item.set_icon(0, _glyph(str(_tree_glyphs[item]), color))
+	var child := item.get_first_child()
+	while child:
+		_walk_tree_icons(child, color)
+		child = child.get_next()
 
 
 func _apply_tab_icons() -> void:
-	if _tab_bar == null:
+	if _tab_bar == null or not is_instance_valid(_tab_bar):
 		return
 	var tokens := Windows11Theme.tokens(_dark)
 	var icon := _glyph("document", tokens.text)
@@ -583,6 +624,11 @@ func _apply_tab_icons() -> void:
 
 func _on_toggle_theme() -> void:
 	_apply_theme(not _dark)
+	var selected := _tree.get_selected() if _tree else null
+	if selected == null and _basic_tree:
+		selected = _basic_tree.get_selected()
+	if selected:
+		_show_page(str(selected.get_metadata(0)))
 
 
 func _open_menu_for_capture() -> void:
@@ -620,27 +666,17 @@ func _glyph(kind: String, color: Color) -> ImageTexture:
 			_rect(img, 2, 2, 12, 12, color)
 			_line(img, Vector2(4, 8), Vector2(7, 11), color)
 			_line(img, Vector2(7, 11), Vector2(12, 5), color)
-		"textbox":
-			_rect(img, 1, 4, 14, 8, color)
-			_line(img, Vector2(4, 8), Vector2(4, 8), color)
-		"slider":
-			_line(img, Vector2(2, 8), Vector2(14, 8), color)
-			_dot(img, 10, 8, color)
-			_dot(img, 10, 8, color)
 		"combobox":
 			_rect(img, 1, 3, 14, 10, color)
 			_line(img, Vector2(10, 7), Vector2(12, 9), color)
 			_line(img, Vector2(12, 9), Vector2(14, 7), color)
-		"tabview":
-			_rect(img, 1, 5, 14, 9, color)
-			_rect(img, 2, 2, 7, 4, color)
+		"slider":
+			_line(img, Vector2(2, 8), Vector2(14, 8), color)
+			_dot(img, 10, 8, color)
 		"menus":
 			_line(img, Vector2(3, 4), Vector2(13, 4), color)
 			_line(img, Vector2(3, 8), Vector2(13, 8), color)
 			_line(img, Vector2(3, 12), Vector2(13, 12), color)
-		"scroll":
-			_rect(img, 3, 1, 10, 14, color)
-			_line(img, Vector2(11, 4), Vector2(11, 12), color)
 		"settings":
 			_dot(img, 8, 8, color)
 			_rect(img, 6, 6, 5, 5, color)
