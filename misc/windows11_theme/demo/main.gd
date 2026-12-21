@@ -26,10 +26,12 @@ var _wallpaper: ColorRect
 var _mica: ColorRect
 var _file_menu: MenuButton
 var _capture := false
+const NAV_TREE := preload("res://controls/win11_nav_tree.gd")
+
 var _tree: Tree
 var _basic_tree: Tree
 var _page_host: VBoxContainer
-var _settings_button: Button
+var _settings_tree: Tree
 var _tab_bar: TabBar
 var _tab_pages: Array[Control] = []
 var _tab_host: Control
@@ -186,22 +188,21 @@ func _app_bar_menu(title: String, items: Array) -> MenuButton:
 
 func _nav() -> Control:
 	var nav := MarginContainer.new()
-	# NavigationView OpenPaneLength default 320. Item rows are 36 px.
+	# NavigationView OpenPaneLength 320. PaneContentGridMargin vertical 3. Footer margin bottom 4.
 	nav.custom_minimum_size = Vector2(320, 0)
 	nav.size_flags_vertical = SIZE_EXPAND_FILL
-	nav.add_theme_constant_override("margin_left", 4)
-	nav.add_theme_constant_override("margin_top", 4)
-	nav.add_theme_constant_override("margin_right", 4)
+	nav.add_theme_constant_override("margin_left", 0)
+	nav.add_theme_constant_override("margin_top", 3)
+	nav.add_theme_constant_override("margin_right", 0)
 	nav.add_theme_constant_override("margin_bottom", 4)
 	var box := VBoxContainer.new()
 	box.size_flags_vertical = SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 0)
 	nav.add_child(box)
 
-	_tree = Tree.new()
-	_tree.custom_minimum_size = Vector2(0, 80)
-	_tree.hide_root = true
-	_tree.select_mode = Tree.SELECT_ROW
+	_tree = NAV_TREE.new()
+	_tree.custom_minimum_size = Vector2(0, 88)
+	_tree.scroll_vertical_enabled = false
 	_tree.item_selected.connect(_on_tree_selected.bind(_tree))
 	box.add_child(_tree)
 
@@ -212,28 +213,31 @@ func _nav() -> Control:
 	var sep := HSeparator.new()
 	box.add_child(sep)
 
-	_basic_tree = Tree.new()
+	_basic_tree = NAV_TREE.new()
 	_basic_tree.size_flags_vertical = SIZE_EXPAND_FILL
-	_basic_tree.hide_root = true
-	_basic_tree.select_mode = Tree.SELECT_ROW
 	_basic_tree.item_selected.connect(_on_tree_selected.bind(_basic_tree))
+	_basic_tree.button_clicked.connect(_on_nav_button)
 	box.add_child(_basic_tree)
 	var basic_root := _basic_tree.create_item()
 	var basic := _add_tree_item(_basic_tree, basic_root, "Basic Input", "button", "Basic Input")
 	basic.collapsed = false
+	basic.add_button(0, _glyph("chevron_down", Color(0.1, 0.1, 0.1, 0.9)), 0, false, "Collapse")
 	for name in BASIC_INPUT:
 		_add_tree_item(_basic_tree, basic, name, _glyph_for(name), name)
 
-	_settings_button = Button.new()
-	_settings_button.text = "Settings"
-	_settings_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_settings_button.theme_type_variation = "SubtleButton"
-	_settings_button.size_flags_horizontal = SIZE_EXPAND_FILL
-	_settings_button.custom_minimum_size = Vector2(0, 36)
-	_settings_button.set_meta("glyph", "settings")
-	_settings_button.pressed.connect(func() -> void: _show_page("Settings"))
-	box.add_child(_settings_button)
+	_settings_tree = NAV_TREE.new()
+	_settings_tree.custom_minimum_size = Vector2(0, 44)
+	_settings_tree.scroll_vertical_enabled = false
+	_settings_tree.item_selected.connect(_on_tree_selected.bind(_settings_tree))
+	box.add_child(_settings_tree)
+	var settings_root := _settings_tree.create_item()
+	_add_tree_item(_settings_tree, settings_root, "Settings", "settings", "Settings")
 	return nav
+
+
+func _on_nav_button(item: TreeItem, _column: int, _id: int, _mouse_button: int) -> void:
+	item.collapsed = not item.collapsed
+	_refresh_nav_chevron()
 
 
 func _glyph_for(name: String) -> String:
@@ -254,6 +258,7 @@ func _add_tree_item(tree: Tree, parent: TreeItem, label: String, glyph: String, 
 	var item := tree.create_item(parent)
 	item.set_text(0, label)
 	item.set_metadata(0, page)
+	item.custom_minimum_height = 36
 	_tree_glyphs[item] = glyph
 	_tree_items[page] = item
 	return item
@@ -289,10 +294,9 @@ func _on_tree_selected(tree: Tree) -> void:
 	var page := str(item.get_metadata(0))
 	if page.is_empty():
 		return
-	if tree == _tree and _basic_tree:
-		_basic_tree.deselect_all()
-	elif tree == _basic_tree and _tree:
-		_tree.deselect_all()
+	for other in [_tree, _basic_tree, _settings_tree]:
+		if other and other != tree:
+			other.deselect_all()
 	_show_page(page)
 
 
@@ -583,6 +587,15 @@ func _apply_theme(dark: bool) -> void:
 	var mica_mat := _mica.material as ShaderMaterial
 	mica_mat.set_shader_parameter("tint_color", tokens.mica_tint)
 	mica_mat.set_shader_parameter("tint_opacity", 0.62 if dark else 0.38)
+	if _tree:
+		_tree.set("indicator_color", tokens.accent_fill)
+		_tree.queue_redraw()
+	if _basic_tree:
+		_basic_tree.set("indicator_color", tokens.accent_fill)
+		_basic_tree.queue_redraw()
+	if _settings_tree:
+		_settings_tree.set("indicator_color", tokens.accent_fill)
+		_settings_tree.queue_redraw()
 	_refresh_icons(tokens.text)
 	for node in find_children("*", "ColorRect", true, false):
 		var rect := node as ColorRect
@@ -595,21 +608,32 @@ func _refresh_icons(color: Color) -> void:
 	_apply_tab_icons()
 	if _add_tab_button and is_instance_valid(_add_tab_button):
 		_add_tab_button.icon = _glyph("plus", color)
-	if _settings_button:
-		_settings_button.icon = _glyph("settings", color)
 	for node in find_children("*", "Button", true, false):
 		var button := node as Button
-		if button and button.has_meta("glyph") and button != _add_tab_button and button != _settings_button:
+		if button and button.has_meta("glyph") and button != _add_tab_button:
 			button.icon = _glyph(str(button.get_meta("glyph")), color)
 
 
 func _apply_tree_icons(color: Color) -> void:
-	for tree in [_tree, _basic_tree]:
+	for tree in [_tree, _basic_tree, _settings_tree]:
 		if tree == null:
 			continue
 		var root: TreeItem = tree.get_root()
 		if root:
 			_walk_tree_icons(root, color)
+	_refresh_nav_chevron(color)
+
+
+func _refresh_nav_chevron(color: Color = Color(0, 0, 0, 0)) -> void:
+	if _basic_tree == null:
+		return
+	var basic := _tree_items.get("Basic Input") as TreeItem
+	if basic == null or basic.get_button_count(0) == 0:
+		return
+	if color.a == 0.0:
+		color = Windows11Theme.tokens(_dark).text
+	var glyph := "chevron_right" if basic.collapsed else "chevron_down"
+	basic.set_button(0, 0, _glyph(glyph, color))
 
 
 func _walk_tree_icons(item: TreeItem, color: Color) -> void:
@@ -635,6 +659,8 @@ func _on_toggle_theme() -> void:
 	var selected := _tree.get_selected() if _tree else null
 	if selected == null and _basic_tree:
 		selected = _basic_tree.get_selected()
+	if selected == null and _settings_tree:
+		selected = _settings_tree.get_selected()
 	if selected:
 		_show_page(str(selected.get_metadata(0)))
 
@@ -707,6 +733,12 @@ func _glyph(kind: String, color: Color) -> ImageTexture:
 		"plus":
 			_line(img, Vector2(8, 3), Vector2(8, 13), color)
 			_line(img, Vector2(3, 8), Vector2(13, 8), color)
+		"chevron_down":
+			_line(img, Vector2(3, 6), Vector2(8, 11), color)
+			_line(img, Vector2(8, 11), Vector2(13, 6), color)
+		"chevron_right":
+			_line(img, Vector2(6, 3), Vector2(11, 8), color)
+			_line(img, Vector2(11, 8), Vector2(6, 13), color)
 		"save":
 			_rect(img, 2, 2, 12, 12, color)
 			_rect(img, 5, 2, 6, 4, color)

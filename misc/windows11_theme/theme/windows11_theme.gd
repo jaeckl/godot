@@ -665,8 +665,8 @@ static func _style_separators(theme: Theme, t: Dictionary) -> void:
 	vertical.content_margin_bottom = 8
 	theme.set_stylebox("separator", "HSeparator", horizontal)
 	theme.set_stylebox("separator", "VSeparator", vertical)
-	# NavigationViewItemSeparatorMargin 0,3,0,4. AppBarSeparatorMargin uses 8 vertically.
-	theme.set_constant("separation", "HSeparator", 8)
+	# NavigationViewItemSeparatorMargin is 0,3,0,4 and is applied on the separator style.
+	theme.set_constant("separation", "HSeparator", 0)
 	theme.set_constant("separation", "VSeparator", 5)
 
 
@@ -681,12 +681,22 @@ static func _style_scroll_container(theme: Theme, focus: StyleBoxFlat) -> void:
 	theme.set_stylebox("focus", "ScrollContainer", focus)
 
 
+static func _nav_item_style(bg: Color) -> StyleBoxFlat:
+	# OverlayCornerRadius 8. Row pitch is 40; inset the fill by NavigationViewItemButtonMargin 4,2.
+	var sb := _flat(bg, 8, Color(0, 0, 0, 0), 0, 0, 0, 0, 0)
+	sb.expand_margin_left = -4
+	sb.expand_margin_top = -2
+	sb.expand_margin_right = -4
+	sb.expand_margin_bottom = -2
+	return sb
+
+
 static func _style_tree(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
-	# NavigationView item: min height 36, icon 16, content margin 4,-1,8,-1, button margin 4,2.
-	var selected := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 8, 8, 8)
-	selected.border_width_left = 3
-	selected.border_color = t.accent_fill
-	var hovered := _flat(t.subtle_hover, 4, Color(0, 0, 0, 0), 0, 8, 8, 8, 8)
+	# NavigationView left item, default density:
+	# button margin 4,2; min height 36; icon column max(0, compact pane 48 - 8) = 40;
+	# icon 16 centered in that column; content margin 4,-1,8,-1; child indent 31.
+	var selected := _nav_item_style(t.subtle_hover)
+	var hovered := _nav_item_style(t.subtle_hover)
 	theme.set_stylebox("panel", "Tree", StyleBoxEmpty.new())
 	theme.set_stylebox("focus", "Tree", focus)
 	theme.set_stylebox("selected", "Tree", selected)
@@ -706,13 +716,44 @@ static func _style_tree(theme: Theme, t: Dictionary, regular: Font, focus: Style
 	theme.set_color("relationship_line_color", "Tree", Color(0, 0, 0, 0))
 	theme.set_constant("draw_guides", "Tree", 0)
 	theme.set_constant("draw_relationship_lines", "Tree", 0)
-	theme.set_constant("v_separation", "Tree", 4)
-	theme.set_constant("h_separation", "Tree", 8)
-	theme.set_constant("item_margin", "Tree", 16)
+	# 36 px item plus 2+2 margin. Tree adds v_separation twice, so 2 yields a 40 px pitch.
+	theme.set_constant("v_separation", "Tree", 2)
+	# hide_folding uses h_separation as the item start. 4 margin + 12 px to center a 16 px icon in the 40 px column.
+	theme.set_constant("h_separation", "Tree", 16)
+	theme.set_constant("icon_h_separation", "Tree", 16)
+	theme.set_constant("item_margin", "Tree", 31)
+	theme.set_constant("inner_item_margin_left", "Tree", 0)
+	theme.set_constant("inner_item_margin_right", "Tree", 14)
+	theme.set_constant("inner_item_margin_top", "Tree", 0)
+	theme.set_constant("inner_item_margin_bottom", "Tree", 0)
 	theme.set_constant("icon_max_width", "Tree", 16)
+	theme.set_constant("button_margin", "Tree", 8)
 	theme.set_icon("arrow", "Tree", _chevron_icon(t.text_secondary, false, true))
 	theme.set_icon("arrow_collapsed", "Tree", _chevron_icon(t.text_secondary, false, false))
 	theme.set_icon("arrow_collapsed_mirrored", "Tree", _chevron_icon(t.text_secondary, true, false))
+	_style_nav_item_button(theme, t, regular, focus)
+
+
+static func _style_nav_item_button(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
+	theme.set_type_variation("NavItemButton", "Button")
+	var normal := _flat(Color(0, 0, 0, 0), 8, Color(0, 0, 0, 0), 0, 12, 0, 14, 0)
+	var hover := _flat(t.subtle_hover, 8, Color(0, 0, 0, 0), 0, 12, 0, 14, 0)
+	theme.set_stylebox("normal", "NavItemButton", normal)
+	theme.set_stylebox("hover", "NavItemButton", hover)
+	theme.set_stylebox("pressed", "NavItemButton", hover)
+	theme.set_stylebox("hover_pressed", "NavItemButton", hover)
+	theme.set_stylebox("disabled", "NavItemButton", normal)
+	theme.set_stylebox("focus", "NavItemButton", focus)
+	theme.set_color("font_color", "NavItemButton", t.text)
+	theme.set_color("font_hover_color", "NavItemButton", t.text)
+	theme.set_color("font_pressed_color", "NavItemButton", t.text)
+	theme.set_color("font_hover_pressed_color", "NavItemButton", t.text)
+	theme.set_color("font_focus_color", "NavItemButton", t.text)
+	theme.set_color("font_disabled_color", "NavItemButton", t.text_disabled)
+	theme.set_font("font", "NavItemButton", regular)
+	theme.set_font_size("font_size", "NavItemButton", 14)
+	theme.set_constant("h_separation", "NavItemButton", 16)
+	theme.set_constant("icon_max_width", "NavItemButton", 16)
 
 
 static func _style_link(theme: Theme, t: Dictionary, regular: Font, focus: StyleBoxFlat) -> void:
