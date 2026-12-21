@@ -1,0 +1,153 @@
+name: 📦 Custom Editor Release
+
+# Publishes a reusable Linux editor binary from the integration branch `custom`.
+# Intended for annotation-addon CI and local downloads. Not part of upstream Godot CI.
+#
+# Cadence: only after `custom` is rebased onto `master`. The weekly Cursor
+# automation "Auto Rebase To Upstream Godot" should run:
+#   gh workflow run custom_editor_release.yml --ref custom
+# once that rebase has been pushed. No PR / push / cron triggers — cron would
+# need this file on the default branch, and `master` stays an upstream FF.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: custom-editor-release
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  ARTIFACT_STEM: godot-custom-linuxbsd-editor-x86_64
+  RELEASE_TAG: custom-editor-linux
+
+jobs:
+  linux-editor:
+    name: Linux editor (custom)
+    if: github.repository == 'jaeckl/godot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout custom
+        uses: actions/checkout@v7
+        with:
+          ref: custom
+          submodules: recursive
+
+      - name: Setup dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-bin
+
+      - name: Restore Godot build cache
+        uses: ./.github/actions/godot-cache-restore
+        with:
+          cache-name: custom-linux-editor
+        continue-on-error: true
+
+      - name: Setup Python and SCons
+        uses: ./.github/actions/godot-deps
+
+      - name: Download pre-built AccessKit
+        id: accesskit-sdk
+        shell: sh
+        run: |
+          if python ./misc/scripts/install_accesskit.py; then
+            echo "ACCESSKIT_ENABLED=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::AccessKit SDK installation failed, building without AccessKit support."
+            echo "ACCESSKIT_ENABLED=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compilation
+        uses: ./.github/actions/godot-build
+        with:
+          platform: linuxbsd
+          target: editor
+          scons-flags: >-
+            production=yes
+            tests=yes
+            accesskit=${{ steps.accesskit-sdk.outputs.ACCESSKIT_ENABLED }}
+
+      - name: Save Godot build cache
+        uses: ./.github/actions/godot-cache-save
+        with:
+          cache-name: custom-linux-editor
+        continue-on-error: true
+
+      - name: Smoke test
+        run: |
+          bin/godot.linuxbsd.editor.x86_64 --version
+          bin/godot.linuxbsd.editor.x86_64 --headless --quit-after 1
+
+      - name: Package artifact
+        id: package
+        run: |
+          set -euo pipefail
+          strip bin/godot.linuxbsd.editor.x86_64
+          chmod +x bin/godot.linuxbsd.editor.x86_64
+
+          SHORT_SHA="$(git rev-parse --short=12 HEAD)"
+          FULL_SHA="$(git rev-parse HEAD)"
+          VERSION="$(bin/godot.linuxbsd.editor.x86_64 --version)"
+
+          mkdir -p dist
+          cp bin/godot.linuxbsd.editor.x86_64 "dist/${{ env.ARTIFACT_STEM }}"
+          {
+            echo "repository: ${{ github.repository }}"
+            echo "ref: ${{ github.ref_name }}"
+            echo "commit: ${FULL_SHA}"
+            echo "short_commit: ${SHORT_SHA}"
+            echo "version: ${VERSION}"
+            echo "built_at_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "scons: production=yes tests=yes accesskit=${{ steps.accesskit-sdk.outputs.ACCESSKIT_ENABLED }}"
+          } > dist/BUILD.txt
+
+          tar -C dist -czf "${{ env.ARTIFACT_STEM }}.tar.gz" \
+            "${{ env.ARTIFACT_STEM }}" \
+            BUILD.txt
+          sha256sum "${{ env.ARTIFACT_STEM }}.tar.gz" | tee "${{ env.ARTIFACT_STEM }}.tar.gz.sha256"
+
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "full_sha=${FULL_SHA}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifact
+        uses: ./.github/actions/upload-artifact
+        with:
+          name: ${{ env.ARTIFACT_STEM }}
+          path: |
+            ${{ env.ARTIFACT_STEM }}.tar.gz
+            ${{ env.ARTIFACT_STEM }}.tar.gz.sha256
+
+      - name: Remove previous rolling release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release delete "${{ env.RELEASE_TAG }}" --yes --cleanup-tag || true
+
+      - name: Publish rolling GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Custom Linux editor (${{ steps.package.outputs.short_sha }})
+          target_commitish: ${{ steps.package.outputs.full_sha }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: false
+          body: |
+            Rolling Linux editor build from `custom` for annotation-addon CI and local use.
+
+            - Commit: `${{ steps.package.outputs.full_sha }}`
+            - Version: `${{ steps.package.outputs.version }}`
+            - Binary: `${{ env.ARTIFACT_STEM }}` inside the `.tar.gz`
+            - Flags: `production=yes tests=yes`
+
+            Download the archive and checksum from this release's assets. The
+            `${{ env.RELEASE_TAG }}` tag is moved to the latest successful `custom` build.
+          files: |
+            ${{ env.ARTIFACT_STEM }}.tar.gz
+            ${{ env.ARTIFACT_STEM }}.tar.gz.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
