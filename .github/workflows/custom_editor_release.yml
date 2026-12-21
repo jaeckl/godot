@@ -3,15 +3,13 @@ name: 📦 Custom Editor Release
 # Publishes a reusable Linux editor binary from the integration branch `custom`.
 # Intended for annotation-addon CI and local downloads. Not part of upstream Godot CI.
 #
-# Cadence: not on PRs and not on every custom push. Run manually, or have the
-# weekly remote-rebase automation fire repository_dispatch type `custom-rebased`
-# when it finishes. (GitHub `schedule` only runs workflows that exist on the
-# default branch, so cron is intentionally omitted while this file lives on
-# `custom` only and `master` stays a fast-forward of upstream.)
+# Cadence: only after `custom` is rebased onto `master`. The weekly Cursor
+# automation "Auto Rebase To Upstream Godot" should run:
+#   gh workflow run custom_editor_release.yml --ref custom
+# once that rebase has been pushed. No PR / push / cron triggers — cron would
+# need this file on the default branch, and `master` stays an upstream FF.
 on:
   workflow_dispatch:
-  repository_dispatch:
-    types: [custom-rebased]
 
 concurrency:
   group: custom-editor-release
