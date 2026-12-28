@@ -1,4 +1,5 @@
 GDTEST_OK
+~~ WARNING at line 14: (RPC_NOT_ON_NODE) Annotation "@rpc" must be used on "Node" derived classes. Attempting to use an RPC call on this function may generate a runtime error.
 script UserAnnotation script 7 0
 field field 7 asda true
 static static
